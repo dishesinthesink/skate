@@ -94,3 +94,17 @@ Other v0.3 fixes:
   Buffer + toss summaries persisted to IndexedDB every 5 s and included as `previousSession` in uploads.
 - Version v0.3, cache-busting ?v=0.3.
 Tests: `node test/run.js` (synthetic) and `node test/real-data.js` (Dillon's 20 recorded tosses).
+
+## v0.3.1 - learned free-fall threshold too high, burst merge, export precision
+Dillon's v0.3 upload (5 real kickflips, all shown as Kickflip on the phone; raw stream included) replayed fine with default
+thresholds, but the guided calibration had saved **free-fall enter 0.95 g / exit 1.2 g**. Just handling the phone dips |a| to
+0.81-0.84 g, so with 0.95 g the raw replay produced phantom "Ollie" tosses, one of which swallowed a real kickflip.
+- Learned values are clamped to safe ranges (`SG.LEARNED_LIMITS`): ffEnterG <= 0.80 g, ffExitG <= 1.10 g, minAirMs <= 200 ms,
+  burstEnterDps 200-450, flipMin 0.5-0.7. Applied when learning, when applying, and **on load of saved calibration** (the clamped
+  copy is written back to localStorage, so no reset is needed). The lab shows which values were adjusted.
+- Burst-window merge (`SG.burstReplacesAir`): also replaces the air-window roll when the air roll is tiny (< 60 deg) even if the
+  signs differ, and when a same-direction burst is >= 30 deg larger and >= 20 deg closer to a whole flip (toss 4: air 293, burst 332).
+- Export precision: per-column rounding (timestamps 0.1 ms, interval 4 decimals). v0.3 rounded everything to 2 decimals, turning
+  interval 0.0167 s into 0.02 s. Motion column labels now say rotationRate alpha=X (short axis), beta=Y (long axis), gamma=Z.
+- Tests: `node test/raw-replay-v03.js` replays the raw v0.3 stream through the full engine with timestamp dt (engine restarted at the
+  3 s trim gap): exactly 5 Kickflips with defaults and with the saved learned values.

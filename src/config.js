@@ -97,7 +97,7 @@
 
   SG.TRICK_NAMES = SG.DEFAULT_CONFIG.rules.map(r => r.name).concat(['540 Kickflip', '540 Shove-It', '720 Heelflip', 'Impossible', 'BAILED']);
 
-  SG.VERSION = '0.3';
+  SG.VERSION = '0.3.1';
   SG.CAL_KEY = 'skatephone.cal.v2';   // v2: axis mapping fixed; v1 learned values are discarded
 
   const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
@@ -116,17 +116,68 @@
     const L = { n: use.length, consistency: +consistency.toFixed(2), flipSign: dom * st, stance,
       medianFlipDeg: Math.round(median(use.map(i => i.flipDeg))), learnedAt: new Date().toISOString(), notes: [] };
     if (consistency < 0.8) L.notes.push('Roll direction was mixed (' + pos + ' + / ' + neg + ' -). Sign taken from the majority.');
-    L.flipMin = +clamp(0.8 * Math.min.apply(null, mags) / 360, 0.35, 0.62).toFixed(2);
-    L.burstEnterDps = Math.round(clamp(0.35 * median(use.map(i => i.peakRoll || i.peakBeta || 0)), 150, 400));
+    L.flipMin = +clamp(0.8 * Math.min.apply(null, mags) / 360, SG.LEARNED_LIMITS.flipMin[0], 0.62).toFixed(2);
+    L.burstEnterDps = Math.round(clamp(0.35 * median(use.map(i => i.peakRoll || i.peakBeta || 0)), SG.LEARNED_LIMITS.burstEnterDps[0], 400));
     if (ff.length >= 2) {
-      L.ffEnterG = +clamp(1.25 * Math.max.apply(null, ff.map(i => i.airP80G)) + 0.05, 0.65, 0.95).toFixed(2);
-      L.ffExitG = +clamp(L.ffEnterG + 0.25, 0.9, 1.25).toFixed(2);
+      // v0.3.1: cap 0.95 -> 0.80. Dillon's v0.3 export: just handling the phone dips |a| to 0.81-0.84 g (two samples in a row at
+      // 0.84 g), so a learned 0.95 g turned handling into phantom "Ollie" tosses that swallowed real kickflips.
+      L.ffEnterG = +clamp(1.25 * Math.max.apply(null, ff.map(i => i.airP80G)) + 0.05, 0.65, SG.LEARNED_LIMITS.ffEnterG[1]).toFixed(2);
+      L.ffExitG = +clamp(L.ffEnterG + 0.25, 0.9, SG.LEARNED_LIMITS.ffExitG[1]).toFixed(2);
       L.minAirMs = Math.round(clamp(0.6 * Math.min.apply(null, ff.map(i => i.airMs)), 100, 200));
     } else L.notes.push('Free-fall was detected on < 2 throws, so the free-fall thresholds were left unchanged (rotation fallback is catching your tosses).');
-    return L;
+    return SG.sanitizeLearned(L).L;
   };
+  /* v0.3.1: safe ranges for learned values. Chosen from Dillon's real data:
+   *  - ffEnterG <= 0.80 g: handling dips reach 0.81 g (single) / 0.84 g (2 samples) in the v0.3 raw buffer; with 0.88-0.95 g the
+   *    replay produced phantom Ollies. Real tosses dip to 0.03-0.4 g, and the rotation fallback covers marginal free-fall.
+   *  - ffExitG  <= 1.10 g: with 1.15-1.2 g the free-fall state stayed open across the catch and produced phantom Ollies.
+   *  - minAirMs <= 200 ms (default 150): longer would drop short real tosses from the free-fall detector.
+   *  - burstEnterDps >= 200: handling rotation stays below ~145 deg/s; kickflip peaks are 980-2000 deg/s.
+   *  - flipMin >= 0.5 (180 deg): below that a half-roll could count as a full flip. */
+  /* v0.3.1: should the rotation-burst window replace the free-fall (air) window's long-axis roll?
+   * airB / burstB = naive long-axis (beta) integrals, signed degrees.
+   *  (1) v0.3 rule: same direction, burst >= 1.25x air and >= air + 60.
+   *  (2) air window roll is tiny (|air| < 60 deg, e.g. a false early "landing" before the flip started) and the burst shows a real
+   *      flip-sized roll (>= 200 deg): use the burst even if the tiny air roll has the opposite sign.
+   *  (3) slower spin, same direction: burst is >= 30 deg larger AND clearly closer to a whole number of flips (by >= 20 deg),
+   *      e.g. Dillon's v0.3 toss 4: air 293 deg vs burst 332 deg. */
+  SG.burstReplacesAir = function (airB, burstB) {
+    if (airB == null || burstB == null || !isFinite(airB) || !isFinite(burstB)) return false;
+    const af = Math.abs(airB), bf = Math.abs(burstB);
+    const sameDir = Math.sign(burstB) === Math.sign(airB || burstB);
+    if (sameDir && bf >= 1.25 * af && bf >= af + 60) return true;
+    if (af < 60 && bf >= 200) return true;
+    if (sameDir && bf >= af + 30 && bf >= 250) {
+      const k = Math.max(1, Math.round(bf / 360)), target = 360 * k;
+      // the burst must not jump a whole extra flip beyond what the air window saw
+      if (bf <= target + 90 && af >= target - 150 && Math.abs(bf - target) <= Math.abs(af - target) - 20) return true;
+    }
+    return false;
+  };
+
+  SG.LEARNED_LIMITS = { ffEnterG: [0.6, 0.80], ffExitG: [0.85, 1.10], minAirMs: [80, 200], burstEnterDps: [200, 450], flipMin: [0.5, 0.7] };
+
+  /* Clamp learned values (saved on the phone by v0.3 or computed now) into the safe ranges.
+   * Returns { L, changed: [ "ffEnterG 0.95 -> 0.8", ... ] }. */
+  SG.sanitizeLearned = function (L) {
+    if (!L || L.error) return { L, changed: [] };
+    const out = Object.assign({}, L), changed = [];
+    Object.keys(SG.LEARNED_LIMITS).forEach(k => {
+      if (out[k] == null || !isFinite(out[k])) return;
+      const [lo, hi] = SG.LEARNED_LIMITS[k], v = clamp(out[k], lo, hi);
+      if (v !== out[k]) { changed.push(k + ' ' + out[k] + ' -> ' + v); out[k] = v; }
+    });
+    if (out.ffEnterG != null && out.ffExitG != null && out.ffExitG < out.ffEnterG + 0.15) {
+      const v = +Math.min(SG.LEARNED_LIMITS.ffExitG[1], out.ffEnterG + 0.25).toFixed(2);
+      changed.push('ffExitG ' + out.ffExitG + ' -> ' + v); out.ffExitG = v;
+    }
+    if (changed.length) out.sanitizedAt = new Date().toISOString();
+    return { L: out, changed };
+  };
+
   SG.applyLearned = function (cfg, L) {
     if (!L || L.error) return cfg;
+    L = SG.sanitizeLearned(L).L;   // v0.3.1: never apply out-of-range learned thresholds
     if (L.flipSign) cfg.flipSign = L.flipSign;
     ['ffEnterG', 'ffExitG', 'minAirMs', 'burstEnterDps'].forEach(k => { if (L[k] != null) cfg.detect[k] = L[k]; });
     if (L.flipMin != null) cfg.quant.flipMin = L.flipMin;

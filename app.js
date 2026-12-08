@@ -7,6 +7,13 @@
   const recorder = new SG.Recorder(60000);
   let learned = null;
   try { learned = JSON.parse(localStorage.getItem(SG.CAL_KEY)); } catch (e) { learned = null; }
+  // v0.3.1: clamp learned thresholds saved by v0.3 (e.g. free-fall 0.95 g) into safe ranges and save the clamped copy back,
+  // so the phone is fixed on the next load without resetting calibration.
+  let learnedFix = [];
+  if (learned && !learned.error) {
+    const s = SG.sanitizeLearned(learned); learned = s.L; learnedFix = s.changed;
+    if (learnedFix.length) { try { localStorage.setItem(SG.CAL_KEY, JSON.stringify(learned)); } catch (e) { /* ignore */ } }
+  }
   if (learned && !learned.error) { SG.applyLearned(cfg, learned); if (learned.stance) cfg.stance = learned.stance; }
   const store = (() => { try { return JSON.parse(localStorage.getItem(LS)) || {}; } catch (e) { return {}; } })();
   // v0.3 fixed the rotationRate axis mapping, so sign settings saved by v0.1/v0.2 are meaningless: only restore them if saved by v0.3+.
@@ -188,6 +195,6 @@
     try { localStorage.removeItem(SG.CAL_KEY); } catch (e) { /* ignore */ }
     syncInv(); save();
   }
-  window.SGApp = { cfg, engine, hooks, recorder, start, resetCfg, save, msg, isRunning: () => running, evHz: () => recorder.hz(), getLearned: () => learned, setLearned: L => { learned = L; try { localStorage.setItem(SG.CAL_KEY, JSON.stringify(L)); } catch (e) { /* ignore */ } } };
+  window.SGApp = { cfg, engine, hooks, recorder, start, resetCfg, save, msg, isRunning: () => running, evHz: () => recorder.hz(), getLearned: () => learned, learnedFix, setLearned: L => { learned = L; try { localStorage.setItem(SG.CAL_KEY, JSON.stringify(L)); } catch (e) { /* ignore */ } } };
   window.__SG = window.SGApp;
 })();

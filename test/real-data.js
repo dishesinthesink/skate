@@ -18,8 +18,7 @@ for (const t of fx.tosses) {
   let used = 'air';
   // burst-window merge (same rule as engine._finalize)
   if (t.burst && cfg.detect.mergeBurst) {
-    const af = Math.abs(m.naive.beta), bf = Math.abs(t.burst.naive.beta);
-    if (bf >= 1.25 * af && bf >= af + 60 && Math.sign(t.burst.naive.beta) === Math.sign(m.naive.beta || t.burst.naive.beta)) { Object.assign(m, t.burst); used = 'burst'; }
+    if (SG.burstReplacesAir(m.naive.beta, t.burst.naive.beta)) { Object.assign(m, t.burst); used = 'burst'; }
   }
   // v0.3 axis mapping: rotationRate beta = device Y (long axis) = flip ; gamma = Z = shove/yaw ; alpha = X = end-over-end pitch
   const nv = m.naive;

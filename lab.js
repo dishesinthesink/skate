@@ -103,7 +103,8 @@
       '  kickflip = roll sensor sign ' + (L.flipSign * (L.stance === 'goofy' ? -1 : 1) > 0 ? '+' : '-') + '  (median ' + L.medianFlipDeg + '°, ' + Math.round(L.consistency * 100) + '% same direction)\n' +
       '  free-fall enter < ' + (L.ffEnterG != null ? L.ffEnterG : D().ffEnterG + ' (unchanged)') + ' g, exit > ' + (L.ffExitG != null ? L.ffExitG : D().ffExitG + ' (unchanged)') + ' g\n' +
       '  minimum air time ' + (L.minAirMs != null ? L.minAirMs : D().minAirMs + ' (unchanged)') + ' ms\n' +
-      '  flip counts from ' + Math.round(L.flipMin * 360) + '° of roll, rotation burst starts at ' + L.burstEnterDps + ' °/s' + (L.notes && L.notes.length ? '\n  ! ' + L.notes.join('\n  ! ') : '');
+      '  flip counts from ' + Math.round(L.flipMin * 360) + '° of roll, rotation burst starts at ' + L.burstEnterDps + ' °/s' + (L.notes && L.notes.length ? '\n  ! ' + L.notes.join('\n  ! ') : '')
+      + (App.learnedFix && App.learnedFix.length ? '\n  v0.3.1 safety fix applied to saved calibration: ' + App.learnedFix.join(', ') : '');
   }
   $('calReset').addEventListener('click', () => { App.resetCfg(); items = []; calActive = false; dots(); $('labStance').value = cfg.stance; showLearned(); });
   dots();
@@ -115,16 +116,19 @@
     // paste.rs was tested from the box and returned HTTP 400 / no CORS headers, so it is not used.
   ];
   let prevSession = null;   // buffer restored from IndexedDB (previous page load)
-  const r2 = x => (x == null || !isFinite(x)) ? null : Math.round(x * 100) / 100;
-
-  function compactRows(rows) { return rows.map(r => r.map(v => Array.isArray(v) ? v.map(r2) : (typeof v === 'number' ? r2(v) : v))); }
+  const rn = (x, n) => { if (x == null || !isFinite(x)) return null; const k = Math.pow(10, n); return Math.round(x * k) / k; };
+  // v0.3.1: per-column precision. v0.3 rounded every value to 2 decimals, which turned event.interval 0.0167 s into 0.02 s
+  // (offline replay with dtMode 'auto' then over-counted rotation by ~20%). Timestamps keep 0.1 ms.
+  const MOTION_DECIMALS = [1, 4, 3, 3, 3, 3, 3, 3, 2, 2, 2];   // t, interval, ax ay az, ux uy uz, alpha beta gamma (rotationRate)
+  const ORI_DECIMALS = [1, 2, 2, 2, 0];                        // t, alpha beta gamma (orientation), absolute
+  function compactRows(rows, dec) { return rows.map(r => r.map((v, i) => Array.isArray(v) ? v.map(x => rn(x, 2)) : (typeof v === 'number' ? rn(v, dec[i] == null ? 2 : dec[i]) : v))); }
   function buildPayload(trim) {
     const snap = App.recorder.snapshot(trim, 1000);
     const p = { app: 'skatephone-toss', kind: 'kickflip-lab', version: SG.VERSION, exportedAt: new Date().toISOString(), userAgent: navigator.userAgent,
       measuredMotionHz: +App.evHz().toFixed(1), eventCounts: { motion: App.recorder.nm, orientation: App.recorder.no }, trimmed: !!trim,
       learned: App.getLearned(), config: { stance: cfg.stance, flipSign: cfg.flipSign, yawBacksideSign: cfg.yawBacksideSign, rateAxes: cfg.rateAxes, detect: cfg.detect, quant: cfg.quant },
       throws: labThrows.slice(-40), calibrationItems: items,
-      motionCols: snap.motionCols, motion: compactRows(snap.motion), oriCols: snap.oriCols, orientation: compactRows(snap.orientation), events: snap.events };
+      motionCols: snap.motionCols, motion: compactRows(snap.motion, MOTION_DECIMALS), oriCols: snap.oriCols, orientation: compactRows(snap.orientation, ORI_DECIMALS), events: snap.events };
     if (prevSession) p.previousSession = prevSession;
     return p;
   }
@@ -184,8 +188,8 @@
     if (!SG.persist) return;
     const snap = App.recorder.snapshot(false);
     if (!snap.motion.length && !labThrows.length) return;
-    SG.persist.save({ savedAt: new Date().toISOString(), version: SG.VERSION, motionCols: snap.motionCols, motion: compactRows(snap.motion),
-      oriCols: snap.oriCols, orientation: compactRows(snap.orientation), events: snap.events, throws: labThrows.slice(-40) });
+    SG.persist.save({ savedAt: new Date().toISOString(), version: SG.VERSION, motionCols: snap.motionCols, motion: compactRows(snap.motion, MOTION_DECIMALS),
+      oriCols: snap.oriCols, orientation: compactRows(snap.orientation, ORI_DECIMALS), events: snap.events, throws: labThrows.slice(-40) });
   }
   if (SG.persist) SG.persist.load().then(p => {
     if (p && ((p.motion && p.motion.length) || (p.throws && p.throws.length))) {

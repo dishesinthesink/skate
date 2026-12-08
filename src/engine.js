@@ -226,7 +226,7 @@
         // v0.3: decide on the LONG-AXIS roll. (v0.2 compared euler flip; with the old wrong axis mapping a real kickflip showed
         // up as yaw, so a truncated air window was never repaired by the burst window.)
         const af = Math.abs(measure.naive.beta), bf = Math.abs(burstSummary.naive.beta);
-        if (bf >= 1.25 * af && bf >= af + 60 && Math.sign(burstSummary.naive.beta) === Math.sign(measure.naive.beta || burstSummary.naive.beta)) {
+        if (SG.burstReplacesAir(measure.naive.beta, burstSummary.naive.beta)) {
           measure.flipDeg = burstSummary.flipDeg; measure.yawDeg = burstSummary.yawDeg; measure.pitchDeg = burstSummary.pitchDeg;
           measure.naive = Object.assign({}, burstSummary.naive); measure.window = 'burst';
           if (burstSummary.tiltDeg != null) measure.tiltDeg = burstSummary.tiltDeg;

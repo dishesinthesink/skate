@@ -24,8 +24,8 @@
         const keep = t => this.events.some(e => t >= e.tStart - pad && t <= e.tEnd + pad);
         m = m.filter(r => keep(r[0])); o = o.filter(r => keep(r[0]));
       }
-      return { motionCols: ['t_ms(event.timeStamp)', 'interval(raw as reported)', 'ax', 'ay', 'az (accelerationIncludingGravity m/s2)', 'ux', 'uy', 'uz (acceleration m/s2)', 'alpha(z)', 'beta(x)', 'gamma(y) (rotationRate deg/s)'],
-        motion: m, oriCols: ['t_ms', 'alpha', 'beta', 'gamma', 'absolute'], orientation: o, events: this.events };
+      return { motionCols: ['t_ms(event.timeStamp)', 'interval(raw as reported)', 'ax', 'ay', 'az (accelerationIncludingGravity m/s2)', 'ux', 'uy', 'uz (acceleration m/s2)', 'alpha (rotationRate about X, short axis)', 'beta (rotationRate about Y, long axis nose-tail)', 'gamma (rotationRate about Z, screen normal)'],
+        motion: m, oriCols: ['t_ms', 'alpha (orientation, compass)', 'beta (orientation, front-back tilt)', 'gamma (orientation, left-right tilt)', 'absolute'], orientation: o, events: this.events };
     }
   }
   SG.Recorder = Recorder;
