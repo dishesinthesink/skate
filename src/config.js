@@ -39,7 +39,7 @@
       maxAirMs: 3000,         // longer = cancel
       postMs: 250,            // collect this long after the catch to read final orientation
       cooldownMs: 400,
-      // --- v0.6.1 re-arm after a catch (palm wobble / settling / catch rebound used to re-enter 'air' and wipe the trick call)
+      // --- v0.6.2 re-arm after a catch (palm wobble / settling / catch rebound used to re-enter 'air' and wipe the trick call)
       launchG: 1.5,           // a new takeoff needs a launch push before it: peak |a| >= this ... (Dillon's real tosses 1.83-6.3 g)
       launchArmedG: 1.3,      // ... relaxed to this once the phone has settled in the hand (palm wobble peaks <= 1.28 g)
       launchWindowMs: 400,    // ... within this long before free-fall starts
@@ -81,6 +81,12 @@
       sloppyTiltDeg: 50
     },
 
+    // v0.6.2: 360-flip signature. Dillon's real 360-flip throws integrate to ~720 deg of roll and ~0 deg of yaw (the phone
+    // tumbles: its long axis swings +-70 deg, so a yaw read-out through Euler angles is ill-conditioned) and used to read as
+    // Double Kickflip. What tells them apart from a true double kickflip is how much of the rotation is OFF the long axis:
+    // pure double kickflips have 4-26 % off-axis path, the 360-flip throws 38-62 %.
+    tumble: { enabled: true, minDeg: 250, minFrac: 0.33 },
+
     // Rule table. flip: signed whole flips (+ kickflip, - heelflip). shove: signed 180-units (+ backside, - frontside).
     // name/sub are what is displayed. pts = base score. Anything not listed falls back to "<spin> <flip name>".
     rules: [
@@ -108,7 +114,7 @@
 
   SG.TRICK_NAMES = SG.DEFAULT_CONFIG.rules.map(r => r.name).concat(['540 Kickflip', '540 Shove-It', '720 Heelflip', 'Impossible', 'BAILED']);
 
-  SG.VERSION = '0.6.1';
+  SG.VERSION = '0.6.2';
   SG.CAL_KEY = 'skatephone.cal.v2';   // v2: axis mapping fixed; v1 learned values are discarded
 
   const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));

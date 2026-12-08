@@ -54,6 +54,8 @@
       ['Flip about long axis', sgn(roll) + '°' + dirTxt + (m.source === 'burst' && air ? '   [air window alone counted ' + sgn(air.flipDeg) + '°]' : '')],
       ['Spin (yaw)', sgn(m.yawDeg) + '°     pitch ' + sgn(m.pitchDeg) + '°'],
       ['Peak rotation rate', 'β roll (long axis) ' + f0(m.peakBeta) + '   α (short axis) ' + f0(m.peakAlpha) + '   γ (screen normal) ' + f0(m.peakGamma) + ' °/s'],
+      ['Plain per-axis sums', m.naive ? 'α ' + sgn(m.naive.alpha) + '°   β ' + sgn(m.naive.beta) + '°   γ ' + sgn(m.naive.gamma) + '°   (straight ∫rate, no coupling)' : '-'],
+      ['Off-axis tumble', m.tumbleDeg == null ? '-' : f0(m.tumbleDeg) + '° of ' + f0(m.pathDeg) + '° total = ' + f0(100 * m.tumbleFrac) + '%' + (r.tumble ? '   → read as 360 Flip (a pure double kickflip is < ' + Math.round(100 * (cfg.tumble ? cfg.tumble.minFrac : 0.33)) + '%)' : '')],
       ['Gyro saturated', m.clipped ? 'YES (' + m.clipped + ' samples ≥ ' + D().clipDps + ' °/s) - flip is UNDER-counted' : 'no'],
       ['Landed screen-up', r.landing === 'bail' ? 'NO (' + r.sub + (m.tiltDeg != null ? ', tilt ' + f0(m.tiltDeg) + '°' : '') + ')' : 'YES' + (m.tiltDeg != null ? ' (tilt ' + f0(m.tiltDeg) + '°)' : ' (not measured)')],
       ['Game would call it', r.name + (r.sub ? ' — ' + r.sub : '') + (detected ? '' : '   (but not counted: no toss)')]

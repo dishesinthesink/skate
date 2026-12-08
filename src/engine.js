@@ -148,7 +148,7 @@
     }
     _newState(up) {
       const th0 = Math.asin(Math.max(-1, Math.min(1, up[1]))), ph0 = Math.atan2(-up[0], up[2]);
-      return { p: { psi: 0, th: th0, ph: ph0 }, th0, ph0, nA: 0, nB: 0, nG: 0, peakW: 0, pk: [0, 0, 0], clip: 0, gaps: 0 };
+      return { p: { psi: 0, th: th0, ph: ph0 }, th0, ph0, nA: 0, nB: 0, nG: 0, peakW: 0, pk: [0, 0, 0], clip: 0, gaps: 0, pT: 0, pY: 0, pAll: 0 };
     }
     _integrate(s0, s1, st) {
       const d = this.cfg.detect;
@@ -162,6 +162,12 @@
       for (let i = 0; i < 3; i++) st.pk[i] = Math.max(st.pk[i], Math.abs(s0.r[i]), Math.abs(s1.r[i]));
       st.peakW = Math.max(st.pk[0], st.pk[1], st.pk[2]);
       if (Math.max(Math.abs(s1.r[0]), Math.abs(s1.r[1]), Math.abs(s1.r[2])) >= d.clipDps) st.clip++;
+      // v0.6.2 path lengths (deg): total |w|, about the long axis |wy|, and off-axis sqrt(wx^2+wz^2). A pure roll (kickflip,
+      // double kickflip) is all long-axis; a tumbling 360-flip-style throw carries a large off-axis share.
+      { const r0 = s0.r, r1 = s1.r, b0 = this._body(r0), b1 = this._body(r1);
+        st.pAll += 0.5 * (Math.hypot(b0[0], b0[1], b0[2]) + Math.hypot(b1[0], b1[1], b1[2])) * dt;
+        st.pY += 0.5 * (Math.abs(b0[1]) + Math.abs(b1[1])) * dt;
+        st.pT += 0.5 * (Math.hypot(b0[0], b0[2]) + Math.hypot(b1[0], b1[2])) * dt; }
       const wmax = Math.max(Math.hypot(...w0), Math.hypot(...w1));
       const n = Math.max(1, Math.min(60, Math.ceil(wmax * dt / (3 * D2R))));
       const h = dt / n;
@@ -170,11 +176,12 @@
         advance(st.p, [w0[0] + (w1[0] - w0[0]) * f, w0[1] + (w1[1] - w0[1]) * f, w0[2] + (w1[2] - w0[2]) * f], h);
       }
     }
-    _copy(st) { return { p: Object.assign({}, st.p), th0: st.th0, ph0: st.ph0, nA: st.nA, nB: st.nB, nG: st.nG, peakW: st.peakW, pk: st.pk.slice(), clip: st.clip, gaps: st.gaps }; }
+    _copy(st) { return { p: Object.assign({}, st.p), th0: st.th0, ph0: st.ph0, nA: st.nA, nB: st.nB, nG: st.nG, peakW: st.peakW, pk: st.pk.slice(), clip: st.clip, gaps: st.gaps, pT: st.pT, pY: st.pY, pAll: st.pAll }; }
     _measureOf(st) {
       return { yawDeg: st.p.psi * R2D, flipDeg: (st.p.ph - st.ph0) * R2D, pitchDeg: (st.p.th - st.th0) * R2D,
         peakW: st.peakW, peakAlpha: st.pk[0], peakBeta: st.pk[1], peakGamma: st.pk[2], clipped: st.clip, gaps: st.gaps,
-        naive: { alpha: st.nA, beta: st.nB, gamma: st.nG }, startTiltDeg: { pitch: st.th0 * R2D, roll: st.ph0 * R2D } };
+        naive: { alpha: st.nA, beta: st.nB, gamma: st.nG },
+        tumbleDeg: st.pT, rollPathDeg: st.pY, pathDeg: st.pAll, tumbleFrac: st.pAll > 0 ? st.pT / st.pAll : 0, startTiltDeg: { pitch: st.th0 * R2D, roll: st.ph0 * R2D } };
     }
     // |a| statistics over buffer samples with t in [t0,t1]
     _aStats(t0, t1) {
@@ -265,6 +272,7 @@
         if (SG.burstReplacesAir(measure.naive.beta, burstSummary.naive.beta)) {
           measure.flipDeg = burstSummary.flipDeg; measure.yawDeg = burstSummary.yawDeg; measure.pitchDeg = burstSummary.pitchDeg;
           measure.naive = Object.assign({}, burstSummary.naive); measure.window = 'burst';
+          measure.tumbleDeg = burstSummary.tumbleDeg; measure.rollPathDeg = burstSummary.rollPathDeg; measure.pathDeg = burstSummary.pathDeg; measure.tumbleFrac = burstSummary.tumbleFrac;
           if (burstSummary.tiltDeg != null) measure.tiltDeg = burstSummary.tiltDeg;
           measure.source = 'burst'; note = 'rotation taken from the rotation burst (air window counted only ' + af.toFixed(0) + ' deg of roll)';
         }

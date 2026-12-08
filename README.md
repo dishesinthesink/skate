@@ -178,3 +178,21 @@ Changes:
 - **Confirmed airborne for the UI**: the engine fires `onAirShown` only after `airShowMs` (90 ms) of uninterrupted free-fall, or when the toss lands as a real throw. Short dips that end as hops are never shown and post no "tiny hop" message.
 - **Result hold** (`app.js`): a trick call stays the headline for 1.6 s (`RESULT_HOLD_MS`), and while a rotation burst is running; a confirmed next toss in that window appears as the sub-line ("in the air...", "catch it..."). A shown hop restores the last trick call.
 - Tests: `node test/rearm-v061.js` (17 checks) - synth kickflip + real palm-wobble segment from the v0.3 upload (`test/fixtures/dillon-palmwobble-v03.json`), then the real next kickflip; 4 rapid-fire kickflips; softer 1.28 g launch after settling; all raw uploads unchanged.
+
+## v0.6.2 - 360 Flip calibration (real throws no longer read as Double Kickflip)
+
+Dillon's 360-flip attempts (`upload-360flip-1.json`) integrated to about +720° of roll and ~0° of yaw, so they were called
+Double Kickflip. The integration was right (an independent exponential-map integration agrees); the *motion* is a tumble:
+the long axis swings about ±70° while the phone rolls, so there is no clean 360° world yaw to read, and the Euler yaw is
+ill-conditioned there anyway. What separates it from a pure double kickflip is how much of the rotation is **off** the long axis:
+
+| throw type | off-axis share of the rotation path | roll | yaw |
+|---|---|---|---|
+| pure double / triple kickflip (epoch 1) | 4–26 % (mostly < 11 %) | 740–1100 | ~0 |
+| Dillon's 360-flip-style throws | 38–62 % (≥ 340° of off-axis path) | ~720–740 | ~0 |
+
+New measure fields: `tumbleDeg` (∫√(wx²+wz²)), `rollPathDeg` (∫|wy|), `pathDeg` (∫|w|), `tumbleFrac`.
+New config `tumble: { enabled, minDeg: 250, minFrac: 0.33 }`: a kickflip-direction, 2-flip, no-shove throw whose off-axis share
+passes both thresholds is named **360 Flip**. Everything else (kickflip, heelflip, varials, shove-its, triples, the Guide's
+synthetic 360 flip) is untouched. The lab verdict now also shows the plain per-axis sums and the off-axis tumble share.
+Only ~15 real throws of one technique back this rule; see the test fixture `test/fixtures/dillon-360flip-v062.json`.

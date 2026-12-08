@@ -29,12 +29,19 @@
     const P = quantize(m.pitchDeg, 360, q.pitchMin);
     const tilt = m.tiltDeg == null ? 0 : m.tiltDeg;
 
-    const out = { flipN: F.n, shoveN: S.n, pitchN: P.n, spinDeg: Math.abs(S.n) * 180,
+    // v0.6.2: a double-kickflip-sized roll with a big off-axis (tumble) share is a 360 flip, not a pure double kickflip
+    const tu = cfg.tumble;
+    const tumbling = !!(tu && tu.enabled && F.n === 2 && S.n === 0 && P.n === 0 && m.tumbleDeg != null &&
+                        m.tumbleDeg >= tu.minDeg && m.tumbleFrac >= tu.minFrac);
+    const out = { tumble: tumbling, tumbleDeg: m.tumbleDeg == null ? null : m.tumbleDeg, tumbleFrac: m.tumbleFrac == null ? null : m.tumbleFrac, flipN: F.n, shoveN: S.n, pitchN: P.n, spinDeg: Math.abs(S.n) * 180,
                   flipDeg: flipSigned, shoveDeg: shoveSigned, tiltDeg: tilt, clipped: !!m.clipped };
 
     // name lookup
     let name, sub = '', pts;
-    if (P.n !== 0) {
+    if (tumbling) {
+      const r360 = cfg.rules.find(r => r.flip === 1 && r.shove === 2);
+      name = r360.name; sub = 'tumbling roll: off-axis ' + Math.round(100 * m.tumbleFrac) + '% of the rotation'; pts = r360.pts;
+    } else if (P.n !== 0) {
       name = cfg.pitchRule.name; sub = cfg.pitchRule.sub; pts = cfg.pitchRule.pts;
     } else {
       const rule = cfg.rules.find(r => r.flip === F.n && r.shove === S.n);

@@ -100,7 +100,7 @@ console.log('== display logic (app.js source checks) ==');
   check('unconfirmed hops do not post a "tiny hop" message', /if \(h\.shown\)/.test(app));
   const html = fs.readFileSync(path.join(__dirname, '../index.html'), 'utf8');
   const tags = [...html.matchAll(/\?v=([0-9.]+)"/g)].map(m => m[1]);
-  check('version 0.6.1 everywhere', SG.VERSION === '0.6.1' && tags.every(x => x === '0.6.1') && /v0\.6\.1</.test(html), SG.VERSION + ' ' + [...new Set(tags)]);
+  check('version 0.6.x consistent everywhere', /^0\.6\.\d+$/.test(SG.VERSION) && tags.every(x => x === SG.VERSION) && html.includes('v' + SG.VERSION + '<'), SG.VERSION + ' ' + [...new Set(tags)]);
 }
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);
