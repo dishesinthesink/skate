@@ -51,7 +51,7 @@
         } else if (tj < T1 + 2 * dt + 3) { a = rest(3.2); }      // catch impact
         else if (tj < T1 + 5 * dt) a = rest(1.4);
         else a = rest(1);
-        const rate = [w[2] / D2R, w[0] / D2R, w[1] / D2R];       // alpha(z), beta(x), gamma(y) in deg/s
+        const rate = [w[0] / D2R, w[1] / D2R, w[2] / D2R];       // browser rotationRate: alpha(x), beta(y = long axis), gamma(z)
         const rr = rate.map(v => Math.max(-o.clip, Math.min(o.clip, v + gauss() * 0.4 * o.noise)));
         let tr = +(tj).toFixed(2) + 5000;
         if (o.deliveryJitter) { tr = +(t + 5000 + (rnd() - 0.5) * 2 * o.deliveryJitter).toFixed(2); if (out.length && tr <= out[out.length - 1].t) tr = out[out.length - 1].t + 0.5; }

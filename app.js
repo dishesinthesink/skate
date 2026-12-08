@@ -9,12 +9,14 @@
   try { learned = JSON.parse(localStorage.getItem(SG.CAL_KEY)); } catch (e) { learned = null; }
   if (learned && !learned.error) { SG.applyLearned(cfg, learned); if (learned.stance) cfg.stance = learned.stance; }
   const store = (() => { try { return JSON.parse(localStorage.getItem(LS)) || {}; } catch (e) { return {}; } })();
-  ['stance', 'flipSign', 'yawBacksideSign'].forEach(k => { if (store[k] != null && !(learned && k !== 'yawBacksideSign')) cfg[k] = store[k]; });
+  // v0.3 fixed the rotationRate axis mapping, so sign settings saved by v0.1/v0.2 are meaningless: only restore them if saved by v0.3+.
+  const signsValid = (store.axesVer || 0) >= 3;
+  ['stance', 'flipSign', 'yawBacksideSign'].forEach(k => { if (k === 'stance' || signsValid) if (store[k] != null && !(learned && k !== 'yawBacksideSign')) cfg[k] = store[k]; });
   let throws = store.throws || [], score = store.score || 0, streak = 0, best = store.best || 0;
   let pendingCal = null, lastRec = null, evCount = 0, evRate = 0, running = false, wake = null;
 
   function save() {
-    try { localStorage.setItem(LS, JSON.stringify({ stance: cfg.stance, flipSign: cfg.flipSign, yawBacksideSign: cfg.yawBacksideSign, score, best, throws: throws.slice(-25) })); } catch (e) { /* quota */ }
+    try { localStorage.setItem(LS, JSON.stringify({ axesVer: 3, stance: cfg.stance, flipSign: cfg.flipSign, yawBacksideSign: cfg.yawBacksideSign, score, best, throws: throws.slice(-25) })); } catch (e) { /* quota */ }
   }
 
   // ---------- engine ----------
@@ -162,7 +164,7 @@
     line(s => Math.hypot(s[1], s[2], s[3]) / 9.80665, '#ffffff', 0, 4);
     line(s => s[7], '#ffd24a', -2000, 2000); line(s => s[8], '#5fff9a', -2000, 2000); line(s => s[9], '#ff6b9a', -2000, 2000);
     g.strokeStyle = '#f66'; [0, rec.landedAtMs].forEach(t => { g.beginPath(); g.moveTo(X(t), 0); g.lineTo(X(t), H); g.stroke(); });
-    g.fillStyle = '#fff'; g.font = '14px sans-serif'; g.fillText('white |a|/g(0-4)  yellow α(yaw)  green β  pink γ(roll)  ±2000°/s', 6, 14);
+    g.fillStyle = '#fff'; g.font = '14px sans-serif'; g.fillText('white |a|/g(0-4)  yellow α(short axis)  green β(roll, long axis)  pink γ(screen normal)  ±2000°/s', 6, 14);
   }
   let lastC = 0, lastT = performance.now();
   setInterval(() => {

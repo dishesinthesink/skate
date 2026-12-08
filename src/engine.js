@@ -43,6 +43,13 @@
     constructor(cfg, handlers) { this.cfg = cfg; this.h = handlers || {}; this.reset(); }
     setConfig(cfg) { this.cfg = cfg; }
     setOrientation(o) { this.lastOri = o; }
+    // Map the raw rotationRate triple [alpha, beta, gamma] to physical body rates [wx (device X, short axis),
+    // wy (device Y, long axis = kickflip axis), wz (device Z, screen normal)].
+    // v0.3: browsers (Safari iOS, Chrome Android) report rotationRate with alpha=X, beta=Y, gamma=Z (W3C spec updated to match
+    // in 2019), NOT the alpha=Z/beta=X/gamma=Y that v0.1/v0.2 assumed. Dillon's real kickflips rotate about beta => long axis.
+    _body(r) {
+      return this.cfg.rateAxes === 'zxy' ? [r[1], r[2], r[0]] : [r[0], r[1], r[2]];
+    }
     reset() {
       this.buf = []; this.state = 'idle'; this.ffRun = 0; this.coolUntil = -1; this.lastOri = null;
       this.prev = null; this.vt = null; this.burst = null; this.pending = null; this.lastThrowSpan = null; this.burstCool = -1;
@@ -76,7 +83,7 @@
       s.dt = this._dt(s); this.prev = s;
       this.buf.push(s);
       const idx = this.buf.length - 1;
-      this.live.aG = s.aG; this.live.w = s.w; this.live.roll = s.r[2];
+      this.live.aG = s.aG; this.live.w = s.w; this.live.roll = this._body(s.r)[1];
 
       this._burstStep(s);
 
@@ -119,8 +126,8 @@
       if (!(dt > 0)) return;
       if ((s1.t - s0.t) > d.maxGapMs) st.gaps++;
       if (dt > 0.25) dt = 0.25;
-      const w0 = [s0.r[1] * D2R, s0.r[2] * D2R, s0.r[0] * D2R];     // [wx=beta, wy=gamma, wz=alpha]
-      const w1 = [s1.r[1] * D2R, s1.r[2] * D2R, s1.r[0] * D2R];
+      const w0 = this._body(s0.r).map(v => v * D2R);     // [wx, wy, wz] physical body rates (rad/s)
+      const w1 = this._body(s1.r).map(v => v * D2R);
       st.nA += 0.5 * (s0.r[0] + s1.r[0]) * dt; st.nB += 0.5 * (s0.r[1] + s1.r[1]) * dt; st.nG += 0.5 * (s0.r[2] + s1.r[2]) * dt;
       for (let i = 0; i < 3; i++) st.pk[i] = Math.max(st.pk[i], Math.abs(s0.r[i]), Math.abs(s1.r[i]));
       st.peakW = Math.max(st.pk[0], st.pk[1], st.pk[2]);
@@ -216,11 +223,14 @@
       if (pb) { burstSummary = this._burstMeasure(pb); this.pending = null; }
       let note = null;
       if (burstSummary && d.mergeBurst) {
-        const af = Math.abs(measure.flipDeg), bf = Math.abs(burstSummary.flipDeg);
-        if (bf >= 1.3 * af && bf >= af + 90 && Math.sign(burstSummary.flipDeg) === Math.sign(measure.flipDeg || burstSummary.flipDeg)) {
+        // v0.3: decide on the LONG-AXIS roll. (v0.2 compared euler flip; with the old wrong axis mapping a real kickflip showed
+        // up as yaw, so a truncated air window was never repaired by the burst window.)
+        const af = Math.abs(measure.naive.beta), bf = Math.abs(burstSummary.naive.beta);
+        if (bf >= 1.25 * af && bf >= af + 60 && Math.sign(burstSummary.naive.beta) === Math.sign(measure.naive.beta || burstSummary.naive.beta)) {
           measure.flipDeg = burstSummary.flipDeg; measure.yawDeg = burstSummary.yawDeg; measure.pitchDeg = burstSummary.pitchDeg;
+          measure.naive = Object.assign({}, burstSummary.naive); measure.window = 'burst';
           if (burstSummary.tiltDeg != null) measure.tiltDeg = burstSummary.tiltDeg;
-          measure.source = 'burst'; note = 'roll taken from the rotation burst (air window counted only ' + af.toFixed(0) + ' deg)';
+          measure.source = 'burst'; note = 'rotation taken from the rotation burst (air window counted only ' + af.toFixed(0) + ' deg of roll)';
         }
       }
       const result = SG.classify(measure, this.cfg);
@@ -280,9 +290,19 @@
     }
     _fallbackOk(m) {
       const d = this.cfg.detect;
-      const rot = Math.max(Math.abs(m.flipDeg), Math.abs(m.yawDeg), Math.abs(m.pitchDeg));
-      return d.burstFallback && m.minAG != null && m.minAG < d.fallbackMinAG &&
-        this._belowRun(m) && rot >= d.fallbackMinDeg && m.durationMs >= d.fallbackMinMs && m.durationMs <= d.fallbackMaxMs;
+      // how much did the phone rotate in total (body-rate integrals; robust to the euler decomposition)
+      const nv = m.naive || { alpha: 0, beta: 0, gamma: 0 };
+      const rotNaive = Math.hypot(nv.alpha, nv.beta, nv.gamma);
+      const rotEuler = Math.max(Math.abs(m.flipDeg), Math.abs(m.yawDeg), Math.abs(m.pitchDeg));
+      m.rotTotal = Math.max(rotNaive, rotEuler);
+      if (!d.burstFallback || m.durationMs < d.fallbackMinMs || m.durationMs > d.fallbackMaxMs) return false;
+      // (a) some free-fall-ish dip, sustained a few samples
+      if (m.minAG != null && m.minAG < d.fallbackMinAG && this._belowRun(m) && m.rotTotal >= d.fallbackMinDeg) return true;
+      // (b) v0.3: a big, fast rotation about the board's long axis is a toss even if |a| barely dipped (spinning/held phone in
+      //     the hand rarely exceeds ~600 deg/s; Dillon's missed kickflip: peak 2098 deg/s, ~388 deg of roll, min |a| 0.44 g)
+      const longAxis = Math.abs(nv.beta);
+      if (longAxis >= d.spinTossMinDeg && m.peakGamma !== undefined && Math.max(m.peakAlpha || 0, m.peakBeta || 0, m.peakGamma || 0) >= d.spinTossPeakDps && (m.minAG == null || m.minAG < d.spinTossMaxMinAG)) return true;
+      return false;
     }
     _belowRun(m) { return m.fallbackRun >= this.cfg.detect.fallbackRunSamples; }
 

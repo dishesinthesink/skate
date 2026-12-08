@@ -76,3 +76,21 @@ Skeptical review of v0.1 vs. real iPhones - things fixed/loosened:
    (< 1 deg); roll about the long axis is almost independent of the initial tilt estimate.
 Offline tests (node test/run.js) now also cover marginal free-fall fallback, spin-without-toss reasons, air-too-short reasons,
 false early landing + burst merge, jittery timestamps (auto vs timestamp dt), calibration learning, and the rolling recorder.
+
+## v0.3 - ROOT CAUSE of "kickflips not detected": rotationRate axis mapping
+Dillon's Kickflip Lab export (16 real kickflips) showed the dominant rotation on **rotationRate.beta**, ~+330..+440 deg per kickflip,
+with alpha and gamma small. v0.1/v0.2 assumed the textbook mapping alpha=Z, beta=X, gamma=Y, so beta (the kickflip axis) was treated as
+rotation about the SHORT axis (end-over-end). The Euler decomposition then split it into "yaw"/"pitch"/"roll" depending on the tilt,
+giving labels like Frontside 360 Shove-It, Impossible, BAILED, and the guided calibration learned nonsense (mixed sign, flipMin 0.38).
+Browsers actually report rotationRate with **alpha=X, beta=Y, gamma=Z** (W3C deviceorientation issue #44 / PR #43, spec updated 2019).
+Fix: `cfg.rateAxes = 'xyz'` maps [alpha,beta,gamma] -> body [X,Y,Z]; long-axis roll = beta. Kickflip = +beta (flipSign +1).
+Old saved sign settings / learned values are ignored (localStorage key skatephone.cal.v2, axesVer marker).
+
+Other v0.3 fixes:
+- Burst-window merge now compares the long-axis roll (naive beta) so a truncated air window is repaired (tosses 8, 10, 16).
+- Screen-up override: if gravity says the phone ended screen-up (tilt < 45 deg) the "half-rotated" residual bail is not applied.
+- Spin-based toss fallback: burst with >= 200 deg long-axis roll, peak >= 600 deg/s and min |a| < 0.8 g counts as a toss (toss 0).
+- Kickflip Lab: Upload data (pastes.dev, CORS ok from the Pages origin), Copy data as text, share-file kept as tertiary.
+  Buffer + toss summaries persisted to IndexedDB every 5 s and included as `previousSession` in uploads.
+- Version v0.3, cache-busting ?v=0.3.
+Tests: `node test/run.js` (synthetic) and `node test/real-data.js` (Dillon's 20 recorded tosses).

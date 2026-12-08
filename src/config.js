@@ -3,21 +3,21 @@
  *
  * SIGN CONVENTIONS (see README.md "Axes & signs"):
  *   phone flat, screen up, top edge = nose, long axis = phone Y.
- *   iOS rotationRate: alpha = about Z (screen normal, + = CCW seen from above),
- *                     beta  = about X (short axis),  gamma = about Y (long axis, + = right edge goes down
- *                     as seen from the tail looking at the nose).   [W3C right-hand convention; verify on device]
- *   Regular stance: kickflip = board turns CCW seen from the tail (heel edge down first)  => gamma NEGATIVE
- *                   backside shove-it = CLOCKWISE seen from above                          => alpha NEGATIVE
+ *   rotationRate AS REPORTED BY BROWSERS (confirmed by Dillon's real data, and by the W3C spec as updated in 2019):
+ *                     alpha = about X (short axis),  beta = about Y (long axis, nose-tail),  gamma = about Z (screen normal).
+ *   Regular stance: kickflip = positive beta (Dillon's throws: +330..+440 deg of beta per kickflip).
+ *   Goofy mirrors both.  flipSign / yawBacksideSign flip these if the device disagrees (Calibrate buttons do it).
  *   Goofy mirrors both.  flipSign / yawBacksideSign flip these if the device disagrees (Calibrate buttons do it).
  */
 (function (g) {
   const SG = g.SG || (g.SG = {});
 
   SG.DEFAULT_CONFIG = {
-    version: 2,
+    version: 3,
+    rateAxes: 'xyz',          // 'xyz': rotationRate alpha=X, beta=Y(long axis), gamma=Z  (real browsers). 'zxy' = old v0.2 assumption
     stance: 'regular',        // 'regular' | 'goofy'
-    flipSign: -1,             // regular stance: sign(gamma) of a KICKFLIP
-    yawBacksideSign: -1,      // regular stance: sign(alpha) of a BACKSIDE shove-it (pop shove-it)
+    flipSign: 1,              // regular stance: sign of long-axis roll (rotationRate.beta) of a KICKFLIP. Dillon's 16 real kickflips: +beta.
+    yawBacksideSign: -1,      // regular stance: sign of screen-normal spin (rotationRate.gamma) of a BACKSIDE shove-it (unverified)
     rateScale: 1,             // multiply rotationRate to get deg/s (iOS Safari already deg/s; use 57.2958 if rad/s)
 
     detect: {
@@ -49,7 +49,10 @@
       burstPreRollMs: 60,
       burstFallback: true,    // treat qualifying bursts as tosses when free-fall was not detected
       fallbackMinAG: 1.0,     // ... only if |a| dipped below this (some free-fall-ish dip)
-      fallbackRunSamples: 4,  // ... for at least this many consecutive samples
+      fallbackRunSamples: 3,  // ... for at least this many consecutive samples (v0.3: 4 -> 3)
+      spinTossMinDeg: 200,    // (b) long-axis roll at least this much ...
+      spinTossPeakDps: 600,   // ... and peak rotation rate at least this ...
+      spinTossMaxMinAG: 0.8,  // ... and |a| dipped below this at some point => count as a toss
       fallbackMinDeg: 150,    // ... and some axis rotated at least this much
       fallbackMinMs: 120, fallbackMaxMs: 1800,
       mergeBurst: true        // if the air window under-counts flip vs. the rotation burst, use the burst's numbers
@@ -61,7 +64,8 @@
       pitchMin: 0.75,         // fraction of 360 of end-over-end rotation => "Impossible"
       bailFlipDeg: 140,       // roll residual (from nearest whole flip) above this = landed wrong side up
       bailPitchDeg: 140,
-      bailTiltDeg: 100,       // gravity direction changed by more than this between hold and catch = BAILED
+      bailTiltDeg: 100,
+      screenUpTiltDeg: 45,    // gravity-tilt below this = definitely screen-up, overrides the rotation-residual bail       // gravity direction changed by more than this between hold and catch = BAILED
       sloppyYawDeg: 55,       // yaw residual from nearest 180 above this = sketchy
       sloppyTiltDeg: 50
     },
@@ -93,8 +97,8 @@
 
   SG.TRICK_NAMES = SG.DEFAULT_CONFIG.rules.map(r => r.name).concat(['540 Kickflip', '540 Shove-It', '720 Heelflip', 'Impossible', 'BAILED']);
 
-  SG.VERSION = '0.2';
-  SG.CAL_KEY = 'skatephone.cal.v1';
+  SG.VERSION = '0.3';
+  SG.CAL_KEY = 'skatephone.cal.v2';   // v2: axis mapping fixed; v1 learned values are discarded
 
   const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
   const median = a => { const b = a.slice().sort((x, y) => x - y), n = b.length; return n ? (n % 2 ? b[(n - 1) / 2] : (b[n / 2 - 1] + b[n / 2]) / 2) : NaN; };
@@ -113,7 +117,7 @@
       medianFlipDeg: Math.round(median(use.map(i => i.flipDeg))), learnedAt: new Date().toISOString(), notes: [] };
     if (consistency < 0.8) L.notes.push('Roll direction was mixed (' + pos + ' + / ' + neg + ' -). Sign taken from the majority.');
     L.flipMin = +clamp(0.8 * Math.min.apply(null, mags) / 360, 0.35, 0.62).toFixed(2);
-    L.burstEnterDps = Math.round(clamp(0.35 * median(use.map(i => i.peakGamma || 0)), 150, 400));
+    L.burstEnterDps = Math.round(clamp(0.35 * median(use.map(i => i.peakRoll || i.peakBeta || 0)), 150, 400));
     if (ff.length >= 2) {
       L.ffEnterG = +clamp(1.25 * Math.max.apply(null, ff.map(i => i.airP80G)) + 0.05, 0.65, 0.95).toFixed(2);
       L.ffExitG = +clamp(L.ffEnterG + 0.25, 0.9, 1.25).toFixed(2);

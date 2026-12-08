@@ -47,7 +47,7 @@
       ['Min |a| during ' + (rec.detected === 'freefall' ? 'air' : 'spin'), m.minAG == null ? '-' : m.minAG.toFixed(2) + ' g   (free-fall needs < ' + D().ffEnterG + ' g)'],
       ['Flip about long axis', sgn(roll) + '°' + dirTxt + (m.source === 'burst' && air ? '   [air window alone counted ' + sgn(air.flipDeg) + '°]' : '')],
       ['Spin (yaw)', sgn(m.yawDeg) + '°     pitch ' + sgn(m.pitchDeg) + '°'],
-      ['Peak rotation rate', 'γ roll ' + f0(m.peakGamma) + '   α spin ' + f0(m.peakAlpha) + '   β pitch ' + f0(m.peakBeta) + ' °/s'],
+      ['Peak rotation rate', 'β roll (long axis) ' + f0(m.peakBeta) + '   α (short axis) ' + f0(m.peakAlpha) + '   γ (screen normal) ' + f0(m.peakGamma) + ' °/s'],
       ['Gyro saturated', m.clipped ? 'YES (' + m.clipped + ' samples ≥ ' + D().clipDps + ' °/s) - flip is UNDER-counted' : 'no'],
       ['Landed screen-up', r.landing === 'bail' ? 'NO (' + r.sub + (m.tiltDeg != null ? ', tilt ' + f0(m.tiltDeg) + '°' : '') + ')' : 'YES' + (m.tiltDeg != null ? ' (tilt ' + f0(m.tiltDeg) + '°)' : ' (not measured)')],
       ['Game would call it', r.name + (r.sub ? ' — ' + r.sub : '') + (detected ? '' : '   (but not counted: no toss)')]
@@ -88,7 +88,7 @@
     if (!calActive) return;
     const m = rec.measure;
     if (Math.abs(m.flipDeg) < 100) { $('calOut').textContent = 'That one only rolled ' + sgn(m.flipDeg) + '° - not counted. Flick it round its long axis harder and throw again.'; return; }
-    items.push({ flipDeg: m.flipDeg, airMs: rec.detected === 'freefall' ? m.airMs : null, airP80G: rec.detected === 'freefall' ? m.airP80G : null, minAG: m.minAG, peakGamma: m.peakGamma });
+    items.push({ flipDeg: m.flipDeg, airMs: rec.detected === 'freefall' ? m.airMs : null, airP80G: rec.detected === 'freefall' ? m.airP80G : null, minAG: m.minAG, peakGamma: m.peakGamma, peakRoll: m.peakBeta });
     dots();
     if (items.length < 5) { $('calOut').textContent = 'Got it (' + sgn(m.flipDeg) + '°). Throw KICKFLIP #' + (items.length + 1) + ' of 5.'; return; }
     calActive = false;
@@ -108,14 +108,64 @@
   $('calReset').addEventListener('click', () => { App.resetCfg(); items = []; calActive = false; dots(); $('labStance').value = cfg.stance; showLearned(); });
   dots();
 
-  // ---------- send data ----------
-  async function send(trim) {
+  // ---------- data export: upload / copy / share ----------
+  const UPLOADERS = [
+    { name: 'pastes.dev', url: 'https://api.pastes.dev/post',
+      parse: async r => { const j = await r.json(); const k = j.key || j.id; return k ? 'https://api.pastes.dev/' + k : null; } }
+    // paste.rs was tested from the box and returned HTTP 400 / no CORS headers, so it is not used.
+  ];
+  let prevSession = null;   // buffer restored from IndexedDB (previous page load)
+  const r2 = x => (x == null || !isFinite(x)) ? null : Math.round(x * 100) / 100;
+
+  function compactRows(rows) { return rows.map(r => r.map(v => Array.isArray(v) ? v.map(r2) : (typeof v === 'number' ? r2(v) : v))); }
+  function buildPayload(trim) {
     const snap = App.recorder.snapshot(trim, 1000);
-    const payload = Object.assign({ app: 'skatephone-toss', kind: 'kickflip-lab', version: SG.VERSION, exportedAt: new Date().toISOString(), userAgent: navigator.userAgent,
-      platform: navigator.platform, measuredMotionHz: +App.evHz().toFixed(1), eventCounts: { motion: App.recorder.nm, orientation: App.recorder.no },
-      trimmed: !!trim, learned: App.getLearned(), config: { stance: cfg.stance, flipSign: cfg.flipSign, yawBacksideSign: cfg.yawBacksideSign, detect: cfg.detect, quant: cfg.quant },
-      throws: labThrows.slice(-40), calibrationItems: items }, snap);
-    const json = JSON.stringify(payload);
+    const p = { app: 'skatephone-toss', kind: 'kickflip-lab', version: SG.VERSION, exportedAt: new Date().toISOString(), userAgent: navigator.userAgent,
+      measuredMotionHz: +App.evHz().toFixed(1), eventCounts: { motion: App.recorder.nm, orientation: App.recorder.no }, trimmed: !!trim,
+      learned: App.getLearned(), config: { stance: cfg.stance, flipSign: cfg.flipSign, yawBacksideSign: cfg.yawBacksideSign, rateAxes: cfg.rateAxes, detect: cfg.detect, quant: cfg.quant },
+      throws: labThrows.slice(-40), calibrationItems: items,
+      motionCols: snap.motionCols, motion: compactRows(snap.motion), oriCols: snap.oriCols, orientation: compactRows(snap.orientation), events: snap.events };
+    if (prevSession) p.previousSession = prevSession;
+    return p;
+  }
+  async function upload() {
+    const json = JSON.stringify(buildPayload(true));
+    const kb = Math.round(json.length / 1024);
+    $('sendOut').textContent = 'Uploading ' + kb + ' KB ...';
+    let lastErr = '';
+    for (const u of UPLOADERS) {
+      try {
+        const r = await fetch(u.url, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: json });
+        if (!r.ok) { lastErr = u.name + ' HTTP ' + r.status; continue; }
+        const link = await u.parse(r);
+        if (!link) { lastErr = u.name + ': no key in response'; continue; }
+        $('uploadResult').hidden = false; $('uploadUrl').value = link;
+        $('sendOut').textContent = 'Uploaded ' + kb + ' KB to ' + u.name + '.';
+        return link;
+      } catch (e) { lastErr = u.name + ': ' + e.message; }
+    }
+    $('sendOut').textContent = 'Upload failed (' + lastErr + '). Use "Copy data as text" instead.';
+    return null;
+  }
+  async function copyText(text, okMsg) {
+    try { await navigator.clipboard.writeText(text); return true; } catch (e) {
+      const ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select();
+      let ok = false; try { ok = document.execCommand('copy'); } catch (e2) { ok = false; } ta.remove(); return ok;
+    }
+  }
+  $('uploadBtn').addEventListener('click', upload);
+  $('copyUrl').addEventListener('click', async () => {
+    const inp = $('uploadUrl'); inp.focus(); inp.select(); inp.setSelectionRange(0, 999);
+    const ok = await copyText(inp.value); $('sendOut').textContent = ok ? 'Link copied.' : 'Could not auto-copy: long-press the link and choose Copy.';
+  });
+  $('copyData').addEventListener('click', async () => {
+    const json = JSON.stringify(buildPayload(true));
+    const ok = await copyText(json);
+    $('sendOut').textContent = (ok ? 'Copied ' : 'Could not copy ') + Math.round(json.length / 1024) + ' KB of data as text.' + (ok ? ' Paste it in chat.' : '');
+  });
+
+  async function send(trim) {
+    const json = JSON.stringify(buildPayload(trim));
     const name = 'skate-lab-v' + SG.VERSION + '-' + new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19) + (trim ? '-trim' : '') + '.json';
     const file = new File([json], name, { type: 'application/json' });
     const kb = Math.round(json.length / 1024);
@@ -127,6 +177,24 @@
   }
   $('sendAll').addEventListener('click', () => send(false));
   $('sendTrim').addEventListener('click', () => send(true));
-  $('clearBuf').addEventListener('click', () => { App.recorder.clear(); labThrows.length = 0; $('sendOut').textContent = 'Buffer cleared.'; });
-  window.SGLab = { openLab, closeLab, labThrows };
+  $('clearBuf').addEventListener('click', () => { App.recorder.clear(); labThrows.length = 0; prevSession = null; if (SG.persist) SG.persist.save(null); $('sendOut').textContent = 'Buffer cleared.'; });
+
+  // ---------- persist buffer across reloads ----------
+  function persistNow() {
+    if (!SG.persist) return;
+    const snap = App.recorder.snapshot(false);
+    if (!snap.motion.length && !labThrows.length) return;
+    SG.persist.save({ savedAt: new Date().toISOString(), version: SG.VERSION, motionCols: snap.motionCols, motion: compactRows(snap.motion),
+      oriCols: snap.oriCols, orientation: compactRows(snap.orientation), events: snap.events, throws: labThrows.slice(-40) });
+  }
+  if (SG.persist) SG.persist.load().then(p => {
+    if (p && ((p.motion && p.motion.length) || (p.throws && p.throws.length))) {
+      prevSession = p;
+      $('sendOut').textContent = 'Restored previous session from ' + new Date(p.savedAt).toLocaleTimeString() + ': ' + (p.motion ? p.motion.length : 0) + ' samples, ' + (p.throws ? p.throws.length : 0) + ' tosses. It is included in Upload / Copy.';
+    }
+  });
+  setInterval(persistNow, 5000);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) persistNow(); });
+  window.addEventListener('pagehide', persistNow);
+  window.SGLab = { openLab, closeLab, labThrows, buildPayload, upload };
 })();

@@ -65,3 +65,7 @@ header{display:flex;align-items:flex-end;gap:22px;padding:10px 4px 0}
 .lab .mono{font-family:ui-monospace,Menlo,monospace;font-size:12px;white-space:pre-wrap;line-height:1.4;margin-top:6px}
 .lab .start{margin:8px 0}
 .foot{text-align:center;opacity:.6;font-size:12px;margin-top:18px}
+
+.upload{background:rgba(0,0,0,.35);border-radius:14px;padding:12px;margin:8px 0}
+.upload .uh{font-weight:800;margin-bottom:6px}
+.upload input{width:100%;font-size:20px;font-weight:800;padding:10px;border-radius:10px;border:0;margin-bottom:8px;color:#062a70;-webkit-user-select:all;user-select:all}

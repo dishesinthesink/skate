@@ -49,7 +49,12 @@
       }
     }
 
-    const bail = tilt > q.bailTiltDeg || Math.abs(F.resid) > q.bailFlipDeg || Math.abs(P.resid) > q.bailPitchDeg;
+    // v0.3: if the gravity check says the phone ended screen-up (tilt small), trust it over the integrated-rotation residual.
+    // (Dillon's real kickflips ended screen-up, tilt 3-14 deg, but were called BAILED because the axis mix-up made the
+    // integrated "flip" look like ~180 deg.)
+    const tiltKnown = m.tiltDeg != null;
+    const screenUp = tiltKnown && tilt <= q.screenUpTiltDeg;
+    const bail = tilt > q.bailTiltDeg || (!screenUp && (Math.abs(F.resid) > q.bailFlipDeg || Math.abs(P.resid) > q.bailPitchDeg));
     const sloppy = !bail && (tilt > q.sloppyTiltDeg || (S.n !== 0 || Math.abs(shoveSigned) > 20) && Math.abs(S.resid) > q.sloppyYawDeg);
     out.attempt = name;
     if (bail) {
