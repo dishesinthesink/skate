@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>SkatePhone Toss</title>
+<meta name="theme-color" content="#1565d8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Toss Skate">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="screen" class="screen idle">
+  <header>
+    <div class="stat"><span id="score">0</span><small>score</small></div>
+    <div class="stat"><span id="streak">0</span><small>streak</small></div>
+    <button id="gear" aria-label="debug">&#9881;</button>
+  </header>
+
+  <section class="stage">
+    <div id="nose" class="nose">&#9650;</div>
+    <div id="trick" class="trick">TOSS<br>IT</div>
+    <div id="sub" class="sub">flat in your palm, screen up</div>
+  </section>
+
+  <section class="bottom">
+    <div id="msg" class="msg"></div>
+    <button id="start" class="start">START</button>
+    <ul id="history" class="history"></ul>
+  </section>
+
+  <aside id="debug" class="debug" hidden>
+    <div class="row"><b>Live</b> <span id="live">-</span></div>
+    <div class="row"><b>Last</b> <span id="last">no throw yet</span></div>
+    <canvas id="plot" width="640" height="200"></canvas>
+    <div class="row">
+      <label>Stance <select id="stance"><option>regular</option><option>goofy</option></select></label>
+      <label><input type="checkbox" id="rec" checked> record raw samples</label>
+    </div>
+    <div class="row">
+      <label>Label last throw <select id="label"></select></label>
+      <button id="saveLabel">Save</button>
+    </div>
+    <div class="row">
+      <button id="share">Share last JSON</button>
+      <button id="exportAll">Export all (<span id="count">0</span>)</button>
+      <button id="clearAll">Clear</button>
+    </div>
+    <details open><summary>Flip direction calibration</summary>
+      <p class="note">If a kickflip reads as a heelflip (or backside as frontside) the sensor sign is mirrored on your phone/stance. Tap, then do ONE throw of that trick.</p>
+      <div class="row">
+        <button id="calFlip">Calibrate: next throw = KICKFLIP</button>
+        <button id="calYaw">Calibrate: next throw = POP SHOVE-IT</button>
+      </div>
+      <div class="row">
+        <label><input type="checkbox" id="invFlip"> invert flip</label>
+        <label><input type="checkbox" id="invYaw"> invert spin</label>
+        <button id="resetCfg">Reset</button>
+      </div>
+      <div id="calMsg" class="note"></div>
+    </details>
+    <details><summary>Simulate (no sensors needed)</summary>
+      <div class="row"><select id="simSel"></select><button id="simGo">Simulate</button></div>
+    </details>
+  </aside>
+</main>
+<script src="src/config.js"></script>
+<script src="src/classifier.js"></script>
+<script src="src/engine.js"></script>
+<script src="src/synth.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

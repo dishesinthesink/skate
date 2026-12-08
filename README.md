@@ -1,0 +1,55 @@
+# SkatePhone Toss (web, iPhone Safari)
+
+Toss the phone like a skateboard, catch it screen-up, it names the trick. Plain HTML/JS, no build step.
+
+Run: `./serve.sh` (static server on :8765 + Cloudflare quick tunnel; writes ../URL.txt). Test: `node test/run.js`.
+NOTE: needs HTTPS for iOS motion permission. See "Hosting status" below.
+
+## Files
+- `index.html style.css app.js` UI, `manifest.webmanifest`, `icons/`
+- `src/config.js` ALL tunables + the data-driven rule table (`rules`, thresholds, signs, tolerances)
+- `src/classifier.js` pure: integrated degrees -> trick name, landing clean/sloppy/bail, points
+- `src/engine.js` free-fall/catch state machine + rotation integration
+- `src/synth.js` synthetic sensor streams (tests + in-app Simulate); `test/run.js` offline test
+
+## Axes & signs (iOS Safari devicemotion)
+Phone flat, screen up, top edge = nose. X = right edge, Y = top edge (long axis), Z = out of screen.
+`rotationRate.alpha` = about Z (spin / shove-it), `beta` = about X, `gamma` = about Y (long axis = kickflip/heelflip roll).
+Units deg/s in Safari. Positive = right-hand rule (alpha + = counter-clockwise seen from above; gamma + = right edge down).
+UNVERIFIED ON HARDWARE. Defaults (regular stance): kickflip = gamma NEGATIVE (board turns CCW seen from tail, heel edge down first),
+backside shove-it (pop shove-it) = alpha NEGATIVE (clockwise from above). Goofy mirrors both.
+If mirrored on a real phone: Debug > Calibrate (throw one kickflip / one pop shove-it) or toggle "invert flip/spin" - persisted in localStorage.
+`accelerationIncludingGravity` has the OPPOSITE sign on iOS vs Android; we only use its magnitude, and the sign of Z at rest
+(assumed screen-up) to find "up", so it works either way.
+
+## How rotation is measured
+Per-axis integration of alpha/beta/gamma is WRONG for combined tricks: a varial kickflip rolls about the board's own axis while it
+shoves about the world vertical, so the shove leaks between body Z and X as the board rolls and the per-axis sums cancel
+(the test shows naive yaw = 0 for a real 180 shove). We integrate Euler angles of R = Rz(yaw) Rx(pitch) Ry(roll)
+(yaw about world vertical, roll about the long axis), seeded from the pre-toss gravity direction so a tilted palm still works.
+Naive sums are shown in Debug for comparison. dt comes from event timestamps (not a fixed 1/60), sub-stepped so one ~17-25 deg
+sample step is integrated accurately; gaps > 60 ms are counted.
+
+## Toss detection
+Takeoff: |accel incl. gravity| < 0.6 g for 3 samples (back-dated to where it first fell below 0.9 g, plus 40 ms pre-roll so the flick at release counts).
+Landing: |a| >= 0.9 g for 3 samples AND (peak >= 1.7 g impact OR mean |rate| < 150 deg/s i.e. rotation stopped); integration is cut at the
+START of that run. Air time < 250 ms = ignored hop. Then 250 ms is recorded after the catch to read the final gravity direction:
+angle between pre-toss and post-catch gravity > 100 deg, or roll/pitch residual > 140 deg from a whole turn => BAILED.
+
+## Mapping
+flip = roll turns (signed): + kickflip, - heelflip; count = round(|roll|/360), >=0.62 turn counts as 1.
+shove = yaw in 180 units (signed): + backside, - frontside; >=0.55 of 180 counts as 1.
+Table (flip, shove): Kickflip(1,0) Heelflip(-1,0) Varial Kickflip(1,+1) Varial Heelflip(-1,+1) Hardflip(1,-1) Inward Heelflip(-1,-1)
+360 Flip(1,+2) Laser Flip(-1,-2) Double/Triple flips, Pop Shove-It(0,+1) Frontside Pop Shove-It(0,-1) 360 Shove-It(0,+2) ...
+Anything unlisted -> "<total yaw> <flip name>", e.g. flip + 540 yaw = "540 KICKFLIP" like the reel; 720 shove = "720 Shove-It".
+End-over-end (pitch) >= 0.75 turn = "Impossible" (bonus, untested on hardware).
+
+## Limits / gyro saturation
+- Safari delivers devicemotion at ~60 Hz and you cannot raise it. Signals are smooth so integration is fine, but very short air times
+  or many dropped samples add error.
+- iPhone gyro full scale is ~2000 deg/s; samples at/over 1950 deg/s are counted (`clipped`) and the result gets a warning note.
+  A clipped peak always UNDER-counts rotation. 720 deg of shove in 0.4 s (+ roll) is near the limit; give the toss >= 0.5 s of air.
+- Centripetal acceleration of a fast-spinning phone (sensor is off-axis) raises |a| in the air (~0.5 g at 1000 deg/s for 1.5 cm offset),
+  which can defeat the 0.6 g free-fall test for very fast spins. Tune `ffEnterG/ffExitG` from recorded throws.
+- Quick-tunnel URLs change on every restart (a Home Screen icon points at one origin). No service worker is used on purpose.
+- Everything was verified with synthetic streams only; real-world thresholds must be tuned from exported throws (Debug > Export).

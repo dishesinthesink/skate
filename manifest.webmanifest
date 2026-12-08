@@ -1,0 +1,15 @@
+{
+  "name": "SkatePhone Toss",
+  "short_name": "Toss Skate",
+  "description": "Toss your phone like a skateboard. It names the trick.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#1768e0",
+  "theme_color": "#1565d8",
+  "icons": [
+    {"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+  ]
+}
