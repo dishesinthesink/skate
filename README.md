@@ -128,3 +128,30 @@ heelflips are the last segment (+49.9..+54.8 s), all shown as Heelflip, clean, a
 - Tests: `node test/raw-replay-heelflips.js` replays the raw heelflip stream (timestamp dt, engine restarted at trim gaps): last
   segment = exactly 5 Heelflips with defaults and with the saved learned values; full buffer = 5 Kickflips, 22 Heelflips, 2 bails, no
   uncounted bursts.
+
+## v0.5 - rapid-fire duplicates, whole-session raw capture, Clear session
+Dillon's v0.4 Pop Shove-It upload (`test/fixtures/dillon-popshoveit-v04-summaries.json`): tally 41/49 match; the export had 40 throw
+summaries but only 110 raw rows (the 60 s rolling buffer, trimmed to +-1 s around events still inside that minute).
+- **Direction confirmed**: his backside pop shove-it is yaw about the screen normal (rotationRate.gamma / Z) **negative** (-127..-224 deg,
+  mean -181, sd 23, 33/33 matches; `yawBacksideSign -1`). Flip leakage is small (|flip| <= 30, |pitch| <= 27 on all matches).
+- **Misses in the 40 summaries** (7; the 8th, an Ollie, was in the 9 oldest throws that the 40-summary cap dropped): 2 stray 34 ms
+  rotation blips (hand bump, never a throw), 2 tosses with no spin (yaw -18/-11), 1 genuine kickflip (+343 deg roll, yaw 0), 1 over-rotated
+  360 (-329 deg yaw), 1 under-rotated spin (-98.1 deg, 0.9 deg short of the 99 deg shove threshold). No classifier threshold change: matches
+  are >= 127 deg and the real misses are <= 98 deg or <= 20 deg, so 0.55 x 180 sits in a clean gap.
+- **Engine bug (inflated the tally)**: in rapid-fire throwing the same spin was reported twice (a burst-fallback record followed by the
+  free-fall record: #24/#25 and #29/#30 have identical peak-rate triples). The older rotation burst was force-resolved while the throw it
+  belonged to was still in 'post'. Now a burst owned by the in-flight throw is held for it, and 'post' no longer waits for a burst that
+  starts > 200 ms after the catch (that is the next throw).
+- Tally: stray blips (< 150 ms or < 90 deg of rotation, never a throw attempt) are listed but no longer counted as a MISS;
+  "Frontside Shove-It" now matches the game's "Frontside Pop Shove-It"; "MATCH (sloppy landing)" is shown; under-rotated spins carry a note.
+- **Raw data for every throw**: `src/session.js` keeps raw motion + orientation from 0.5 s before take-off to 0.8 s after the catch for
+  EVERY detected throw and every rotation burst for the whole session (overlapping windows merge), plus all throw summaries (no 40 cap)
+  and the intended-trick markers. Saved in IndexedDB (restored after a reload; each page load is an `epoch`, because event.timeStamp
+  restarts and stops while iOS suspends the page). Upload = all of it as compact arrays: about 0.5 MB per 60 throws, one paste up to
+  ~2.9 MB; larger sessions are split into several pastes (+ an index paste) and every link is shown. The lab shows "Session: N throws ·
+  raw for M · samples · ~size" and a Clear session button (asks first).
+- Export fields: `throws[]` (all, with `intended`, `match`, `epoch`, `rawWindow`), `motion`/`orientation` (all captured rows),
+  `segments[]` (epoch, t0, t1, row ranges; `cutFromPrevious` marks overlap cuts in split parts), `epochs[]` (wall-clock start + perfOrigin),
+  `intendedMarkers`, `events`. `previousSession` is gone (the session store replaces it).
+- app.js no longer writes the raw samples of the last 25 throws to localStorage on every throw (a blocking write that bunched sensor events).
+- Tests: `node test/summary-v04-popshoveit.js`, `node test/session.js` (rapid-fire duplicate regression, 60-throw capture, size, split, restore).

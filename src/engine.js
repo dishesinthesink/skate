@@ -52,7 +52,7 @@
     }
     reset() {
       this.buf = []; this.state = 'idle'; this.ffRun = 0; this.coolUntil = -1; this.lastOri = null;
-      this.prev = null; this.vt = null; this.burst = null; this.pending = null; this.lastThrowSpan = null; this.burstCool = -1;
+      this.prev = null; this.vt = null; this.burst = null; this.pending = null; this.claimed = null; this.lastThrowSpan = null; this.burstCool = -1;
       this.live = { aG: 1, w: 0, roll: 0, state: 'idle', airMs: 0, burst: false };
     }
     _setState(s) { if (s !== this.state) { this.state = s; this.live.state = s; if (this.h.onState) this.h.onState(s); } }
@@ -99,7 +99,10 @@
       } else if (this.state === 'post') {
         // wait for the catch to settle, and for any rotation burst that is still going (an early false "landing" would
         // otherwise cut the flip short) - but never longer than burstMaxMs
-        const settled = s.t >= this.snap.t + d.postMs && !this.burst && (!this.pending || s.t >= this.pending.finalizeAt);
+        // v0.5: only wait for bursts that belong to THIS throw (started before ~200 ms after the catch). In rapid-fire throwing the
+        // next toss's spin often starts while we are still in 'post'; waiting for it used to hold this throw open for ~1 s.
+        const rel = b => !!b && b.startT <= this.snap.t + 200;
+        const settled = s.t >= this.snap.t + d.postMs && !rel(this.burst) && (!rel(this.pending) || s.t >= this.pending.finalizeAt);
         if (settled || s.t >= this.snap.t + d.postMs + d.burstMaxMs) this._finalize(s);
       }
       if (this.pending && s.t >= this.pending.finalizeAt) this._resolvePending(s);
@@ -219,8 +222,11 @@
       let burstSummary = null;
       const span = { t0: this.ffT, t1: sn.t };
       this.lastThrowSpan = span;
-      const pb = this.pending && this._overlaps(this.pending, span) ? this.pending : null;
-      if (pb) { burstSummary = this._burstMeasure(pb); this.pending = null; }
+      let pb = null;
+      if (this.claimed && this._overlaps(this.claimed, span)) { pb = this.claimed; this.claimed = null; }       // v0.5: held for this throw
+      else if (this.pending && this._overlaps(this.pending, span)) { pb = this.pending; this.pending = null; }
+      if (this.claimed) { const c = this.claimed; this.claimed = null; this._resolvePendingNow(c, s); }   // not ours after all
+      if (pb) burstSummary = this._burstMeasure(pb);
       let note = null;
       if (burstSummary && d.mergeBurst) {
         // v0.3: decide on the LONG-AXIS roll. (v0.2 compared euler flip; with the old wrong axis mapping a real kickflip showed
@@ -234,7 +240,7 @@
         }
       }
       const result = SG.classify(measure, this.cfg);
-      if (measure.clipped) result.note = 'gyro clipped (' + measure.clipped + ' samples) - spin may be under-counted';
+      if (measure.clipped) result.note = (result.note ? result.note + '; ' : '') + 'gyro clipped (' + measure.clipped + ' samples) - spin may be under-counted';
       if (note) result.note = (result.note ? result.note + '; ' : '') + note;
       const t0 = this.ffT - 600, t00 = this.ffT, samples = [];
       for (const q of b) if (q.t >= t0) samples.push([+(q.t - t00).toFixed(1), +q.a[0].toFixed(3), +q.a[1].toFixed(3), +q.a[2].toFixed(3),
@@ -261,10 +267,21 @@
       if (b.quiet >= d.burstQuietMs || s.t - b.startT > d.burstMaxMs) {
         b.endT = b.lastActiveT; b.finalizeAt = b.endT + d.postMs;
         this.burst = null; this.live.burst = false; this.burstCool = s.t;
-        if (this.pending) this._resolvePending(s, true);     // previous one still waiting: close it out
+        if (this.pending) {
+          // v0.5: if the older burst belongs to the throw that is in flight (air/post), keep it for that throw instead of
+          // emitting it as a separate burst-fallback toss. (v0.4 rapid-fire bug: the same spin was counted twice.)
+          if (!this.claimed && this._inflightOwns(this.pending, s)) this.claimed = this.pending;
+          else this._resolvePending(s, true);               // previous one still waiting: close it out
+        }
         this.pending = b;
       }
     }
+    _inflightOwns(b, s) {
+      if (this.state !== 'air' && this.state !== 'post') return false;
+      const t1 = this.state === 'post' && this.snap ? this.snap.t : s.t;
+      return b.startT <= t1 + 200 && b.endT >= this.ffT - 200;
+    }
+    _resolvePendingNow(b, s) { const keep = this.pending; this.pending = b; this._resolvePending(s, true); this.pending = keep; }
     _overlaps(b, span) { return b.startT <= span.t1 + 200 && b.endT >= span.t0 - 200; }
 
     _burstMeasure(b) {
@@ -321,7 +338,7 @@
       m.fallbackRun = best;
       const ok = this._fallbackOk(m);
       const result = SG.classify(m, this.cfg);
-      if (m.clipped) result.note = 'gyro clipped (' + m.clipped + ' samples) - spin may be under-counted';
+      if (m.clipped) result.note = (result.note ? result.note + '; ' : '') + 'gyro clipped (' + m.clipped + ' samples) - spin may be under-counted';
       const rec = { id: Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36), when: new Date().toISOString(),
         kind: ok ? 'throw' : 'burst', detected: ok ? 'burst-fallback' : 'none', measure: m, airMeasure: null, burst: m, result,
         reason: ok ? 'free-fall was marginal (min |a| ' + (m.minAG).toFixed(2) + ' g); toss found from the rotation burst' : this.explain(m),

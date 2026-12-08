@@ -100,7 +100,7 @@
 
   SG.TRICK_NAMES = SG.DEFAULT_CONFIG.rules.map(r => r.name).concat(['540 Kickflip', '540 Shove-It', '720 Heelflip', 'Impossible', 'BAILED']);
 
-  SG.VERSION = '0.4';
+  SG.VERSION = '0.5';
   SG.CAL_KEY = 'skatephone.cal.v2';   // v2: axis mapping fixed; v1 learned values are discarded
 
   const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
@@ -165,6 +165,29 @@
     return 0;
   };
 
+  // v0.5: does a detected trick name satisfy the intended one? ("Frontside Shove-It" is what the game calls "Frontside Pop Shove-It")
+  const TRICK_ALIAS = { 'frontside pop shove-it': 'frontside shove-it', 'backside pop shove-it': 'pop shove-it' };
+  SG.sameTrick = function (intended, got) {
+    const a = String(intended || '').toLowerCase(), b = String(got || '').toLowerCase();
+    return !!a && (a === b || (TRICK_ALIAS[b] || b) === (TRICK_ALIAS[a] || a));
+  };
+  // a "burst" record that is not a throw attempt at all: a sub-150 ms jolt or < 90 deg of total rotation (hand bump / catch / pocket)
+  SG.isStrayBurst = function (rec) {
+    if (!rec || rec.detected !== 'none') return false;
+    const m = rec.measure || rec.burst || {}, nv = m.naive || {};
+    const rot = m.rotTotal != null ? m.rotTotal : Math.hypot(nv.alpha || 0, nv.beta || 0, nv.gamma || 0);
+    return (m.durationMs != null && m.durationMs < 150) || rot < 90;
+  };
+  // MATCH / MISS / null (nothing to check: no intended trick, "Other", or a stray blip that was never a throw attempt)
+  SG.matchOf = function (rec) {
+    if (!rec || !rec.intended || rec.intended === 'Other') return null;
+    if (SG.isStrayBurst(rec)) return null;
+    if (rec.detected === 'none') return 'MISS';
+    if (rec.result && rec.result.landing === 'bail') return 'MISS';
+    const got = (rec.result && (rec.result.attempt || rec.result.name)) || '';
+    return SG.sameTrick(rec.intended, got) ? 'MATCH' : 'MISS';
+  };
+
   SG.burstReplacesAir = function (airB, burstB) {
     if (airB == null || burstB == null || !isFinite(airB) || !isFinite(burstB)) return false;
     const af = Math.abs(airB), bf = Math.abs(burstB);
@@ -199,7 +222,7 @@
     // stored flipSign -1 (median -357 deg). Without an intended-trick stamp, a negative learned sign is ambiguous -> restore the
     // default convention (regular: kickflip = +beta). Goofy keeps its own mirroring through cfg.stance.
     const ver = String(out.learnedVersion || '');
-    if ((out.flipSign === -1) && !out.intendedTrick && !/^0\.4/.test(ver) && (out.stance || 'regular') === 'regular') {
+    if ((out.flipSign === -1) && !out.intendedTrick && !(parseFloat(ver) >= 0.4) && (out.stance || 'regular') === 'regular') {
       changed.push('flipSign -1 -> 1 (v0.3.x calibration did not know which trick was thrown)');
       out.flipSign = 1;
     }

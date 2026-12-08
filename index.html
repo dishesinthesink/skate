@@ -3,23 +3,23 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>SkatePhone Toss v0.4</title>
+<title>SkatePhone Toss v0.5</title>
 <meta name="theme-color" content="#1565d8">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Toss Skate">
-<link rel="manifest" href="manifest.webmanifest?v=0.4">
+<link rel="manifest" href="manifest.webmanifest?v=0.5">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="style.css?v=0.4">
+<link rel="stylesheet" href="style.css?v=0.5">
 </head>
 <body>
 <main id="screen" class="screen idle">
   <header>
     <div class="stat"><span id="score">0</span><small>score</small></div>
     <div class="stat"><span id="streak">0</span><small>streak</small></div>
-    <div id="ver" class="ver">v0.4</div>
+    <div id="ver" class="ver">v0.5</div>
     <button id="gear" aria-label="debug">&#9881;</button>
   </header>
 
@@ -77,6 +77,7 @@
     <label class="intentlbl" for="intentSel">Trick I&rsquo;m attempting</label>
     <select id="intentSel" class="intentsel"></select>
     <div id="tally" class="tally"></div>
+    <div class="sessbar"><div id="sessInfo" class="sessinfo">Session: 0 throws</div><button id="sessClear" class="sessclear">Clear session</button></div>
   </div>
 
   <div class="card">
@@ -98,19 +99,20 @@
   <div class="card">
     <div class="h">Send data to Skate</div>
     <div class="row"><button id="uploadBtn" class="big">Upload data</button></div>
-    <div id="uploadResult" class="upload" hidden><div class="uh">Uploaded! Copy this and paste it in chat:</div><input id="uploadUrl" readonly><button id="copyUrl" class="big">Copy link</button></div>
-    <div class="row"><button id="copyData">Copy data as text</button><button id="sendAll">Send data (share file)</button><button id="sendTrim">Share trimmed</button><button id="clearBuf">Clear buffer</button></div>
-    <div id="sendOut" class="mono">Buffer: last 60 s of raw motion + orientation is always recording while the page is open.</div>
+    <div id="uploadResult" class="upload" hidden><div class="uh">Uploaded! Copy this and paste it in chat:</div><textarea id="uploadUrl" rows="2" readonly></textarea><button id="copyUrl" class="big">Copy link</button></div>
+    <div class="row"><button id="copyData">Copy data as text</button><button id="sendAll">Send data (share file)</button><button id="sendTrim">Share trimmed</button></div>
+    <div id="sendOut" class="mono">Every detected throw / spin keeps its raw motion (0.5 s before take-off to 0.8 s after the catch) for the whole session, saved on this phone. Upload sends all of it.</div>
   </div>
-  <div class="foot">Kickflip Lab v0.4</div>
+  <div class="foot">Kickflip Lab v0.5</div>
 </section>
-<script src="src/config.js?v=0.4"></script>
-<script src="src/classifier.js?v=0.4"></script>
-<script src="src/engine.js?v=0.4"></script>
-<script src="src/synth.js?v=0.4"></script>
-<script src="src/recorder.js?v=0.4"></script>
-<script src="src/persist.js?v=0.4"></script>
-<script src="app.js?v=0.4"></script>
-<script src="lab.js?v=0.4"></script>
+<script src="src/config.js?v=0.5"></script>
+<script src="src/classifier.js?v=0.5"></script>
+<script src="src/engine.js?v=0.5"></script>
+<script src="src/synth.js?v=0.5"></script>
+<script src="src/recorder.js?v=0.5"></script>
+<script src="src/session.js?v=0.5"></script>
+<script src="src/persist.js?v=0.5"></script>
+<script src="app.js?v=0.5"></script>
+<script src="lab.js?v=0.5"></script>
 </body>
 </html>

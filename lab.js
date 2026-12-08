@@ -4,7 +4,8 @@
   const D = () => cfg.detect;
   let items = [];            // calibration items for the current run
   let calActive = false;
-  const labThrows = [];      // summaries (no raw samples) of every toss / burst seen this session
+  const session = App.session;
+  const labThrows = session.throws;   // v0.5: summaries (no raw samples) of EVERY toss / burst of the session (persisted; exported in full)
   // v0.4: "Trick I'm attempting" - stays selected across throws, persisted in localStorage
   const INTENT_KEY = 'skatephone.intended.v1';
   let intended = null;
@@ -64,7 +65,7 @@
       const mt = rec.match !== undefined ? rec.match : matchOf(rec);
       const cls = mt === 'MATCH' ? 'yes' : mt === 'MISS' ? 'no' : 'na';
       const bailedSame = mt === 'MISS' && detected && r.landing === 'bail' && r.attempt === rec.intended;
-      const txt = mt ? (bailedSame ? 'MISS (right trick, bailed)' : mt) : 'no check';
+      const txt = rec.stray ? 'stray blip - not a throw' : mt ? (bailedSame ? 'MISS (right trick, bailed)' : mt === 'MATCH' && r.landing === 'sloppy' ? 'MATCH (sloppy landing)' : mt) : 'no check';
       matchHtml = '<div class="match ' + cls + '">' + esc(txt) + '</div>';
       const detTxt = !detected ? 'spin seen, toss not detected' : (r.landing === 'bail' ? 'BAILED' + (r.attempt ? ' (tried ' + r.attempt + ')' : '') : r.name);
       rows.unshift(['Attempting', rec.intended + (mt ? '   → detected: ' + detTxt : '')]);
@@ -77,7 +78,8 @@
   // ---------- intended trick selector + tally ----------
   function markIntended(reason) {
     const t = +performance.now().toFixed(1);   // same clock as devicemotion event.timeStamp
-    App.recorder.event({ kind: 'intended', t, tStart: t, tEnd: t, intended, reason, wallClock: new Date().toISOString() });
+    const ev = { kind: 'intended', t, tStart: t, tEnd: t, intended, reason, wallClock: new Date().toISOString() };
+    App.recorder.event(ev); session.addMark(ev); updateSessionInfo();
   }
   function initIntent() {
     const sel = $('intentSel');
@@ -95,7 +97,8 @@
     const by = {};
     labThrows.forEach(t => {
       const k = t.intended || '(not set)';
-      const b = by[k] || (by[k] = { n: 0, match: 0, detected: 0, names: {} });
+      const b = by[k] || (by[k] = { n: 0, match: 0, detected: 0, names: {}, stray: 0 });
+      if (SG.isStrayBurst(t)) { b.stray++; return; }          // v0.5: a 34 ms hand blip is not a throw attempt
       b.n++;
       if (t.detected !== 'none') b.detected++;
       if (t.match === 'MATCH') b.match++;
@@ -114,30 +117,21 @@
       const b = by[k];
       const score = (k === '(not set)' || k === 'Other') ? b.detected + '/' + b.n + ' detected' : b.match + '/' + b.n + ' match';
       const det = Object.keys(b.names).map(nm => nm + ' ×' + b.names[nm]).join(', ');
-      return '<div class="tl' + (k === intended ? ' cur' : '') + '"><span>' + esc(k) + '</span><span>' + esc(score) + ' <small>(' + esc(det) + ')</small></span></div>';
+      return '<div class="tl' + (k === intended ? ' cur' : '') + '"><span>' + esc(k) + '</span><span>' + esc(score) + ' <small>(' + esc(det) + (b.stray ? ', ' + b.stray + ' stray blip' + (b.stray > 1 ? 's' : '') + ' ignored' : '') + ')</small></span></div>';
     }).join('');
   }
   initIntent();
 
-  function summarize(rec) {
-    const c = JSON.parse(JSON.stringify(rec)); delete c.samples; delete c.samplesCols;
-    return c;
-  }
-  // MATCH / MISS: detected trick vs intended. Uses result.attempt so a bailed heelflip still shows which trick was attempted.
-  function matchOf(rec) {
-    if (!rec.intended || rec.intended === 'Other') return null;
-    if (rec.detected === 'none') return 'MISS';
-    if (rec.result && rec.result.landing === 'bail') return 'MISS';
-    const got = (rec.result && (rec.result.attempt || rec.result.name)) || '';
-    return got === rec.intended ? 'MATCH' : 'MISS';
-  }
+  const summarize = SG.sessionExport.summarize;
+  const matchOf = SG.matchOf;                           // MATCH / MISS / null (config.js, unit-tested)
   function onToss(rec) {
     rec.intended = intended;                       // stamped at detection time
     rec.match = matchOf(rec);
-    labThrows.push(summarize(rec));
+    rec.stray = SG.isStrayBurst(rec) || undefined;
+    session.addThrow(summarize(rec), D().postMs);
     App.recorder.event({ id: rec.id, kind: rec.kind, detected: rec.detected, tStart: rec.tStart, tEnd: rec.tEnd, name: rec.result.name,
       intended: rec.intended, match: rec.match });
-    verdict(rec); showCal(rec); showTally();
+    verdict(rec); showCal(rec); showTally(); updateSessionInfo(); persistSoon();
     $('labMsg').textContent = rec.detected === 'none' ? 'Spin seen but no toss. ' + rec.reason : 'Toss recorded.';
   }
   App.hooks.throw.push(onToss);
@@ -187,28 +181,18 @@
       parse: async r => { const j = await r.json(); const k = j.key || j.id; return k ? 'https://api.pastes.dev/' + k : null; } }
     // paste.rs was tested from the box and returned HTTP 400 / no CORS headers, so it is not used.
   ];
-  let prevSession = null;   // buffer restored from IndexedDB (previous page load)
   const rn = (x, n) => { if (x == null || !isFinite(x)) return null; const k = Math.pow(10, n); return Math.round(x * k) / k; };
-  // v0.3.1: per-column precision. v0.3 rounded every value to 2 decimals, which turned event.interval 0.0167 s into 0.02 s
-  // (offline replay with dtMode 'auto' then over-counted rotation by ~20%). Timestamps keep 0.1 ms.
-  const MOTION_DECIMALS = [1, 4, 3, 3, 3, 3, 3, 3, 2, 2, 2];   // t, interval, ax ay az, ux uy uz, alpha beta gamma (rotationRate)
-  const ORI_DECIMALS = [1, 2, 2, 2, 0];                        // t, alpha beta gamma (orientation), absolute
-  function compactRows(rows, dec) { return rows.map(r => r.map((v, i) => Array.isArray(v) ? v.map(x => rn(x, 2)) : (typeof v === 'number' ? rn(v, dec[i] == null ? 2 : dec[i]) : v))); }
+  // v0.5: payload = ALL throw summaries + raw rows of every throw/burst window (session store) [+ the 60 s rolling buffer when not trimmed]
   function buildPayload(trim) {
-    const snap = App.recorder.snapshot(trim, 1000);
-    const p = { app: 'skatephone-toss', kind: 'kickflip-lab', version: SG.VERSION, exportedAt: new Date().toISOString(), userAgent: navigator.userAgent,
-      measuredMotionHz: +App.evHz().toFixed(1), eventCounts: { motion: App.recorder.nm, orientation: App.recorder.no }, trimmed: !!trim,
+    session.flush(App.recorder);                           // close capture windows that are still waiting for their last samples
+    const snap = App.recorder.snapshot(false);
+    const meta = { version: SG.VERSION, userAgent: navigator.userAgent, measuredMotionHz: +App.evHz().toFixed(1),
+      eventCounts: { motion: App.recorder.nm, orientation: App.recorder.no }, trimmed: !!trim,
       learned: App.getLearned(), config: { stance: cfg.stance, flipSign: cfg.flipSign, yawBacksideSign: cfg.yawBacksideSign, rateAxes: cfg.rateAxes, detect: cfg.detect, quant: cfg.quant },
-      throws: labThrows.slice(-40), calibrationItems: items,
-      intendedNow: intended, intendedMarkers: snap.events.filter(e => e.kind === 'intended'), tally: tallyRows(),
-      motionCols: snap.motionCols, motion: compactRows(snap.motion, MOTION_DECIMALS), oriCols: snap.oriCols, orientation: compactRows(snap.orientation, ORI_DECIMALS), events: snap.events };
-    if (prevSession) p.previousSession = prevSession;
-    return p;
+      calibrationItems: items, intendedNow: intended, tally: tallyRows(), motionCols: snap.motionCols, oriCols: snap.oriCols };
+    return SG.sessionExport.buildExport(session, meta, trim ? null : { m: App.recorder.m.slice(), o: App.recorder.o.slice() });
   }
-  async function upload() {
-    const json = JSON.stringify(buildPayload(true));
-    const kb = Math.round(json.length / 1024);
-    $('sendOut').textContent = 'Uploading ' + kb + ' KB ...';
+  async function postOne(json) {
     let lastErr = '';
     for (const u of UPLOADERS) {
       try {
@@ -216,13 +200,33 @@
         if (!r.ok) { lastErr = u.name + ' HTTP ' + r.status; continue; }
         const link = await u.parse(r);
         if (!link) { lastErr = u.name + ': no key in response'; continue; }
-        $('uploadResult').hidden = false; $('uploadUrl').value = link;
-        $('sendOut').textContent = 'Uploaded ' + kb + ' KB to ' + u.name + '.';
-        return link;
+        return { link, name: u.name };
       } catch (e) { lastErr = u.name + ': ' + e.message; }
     }
-    $('sendOut').textContent = 'Upload failed (' + lastErr + '). Use "Copy data as text" instead.';
-    return null;
+    return { err: lastErr };
+  }
+  async function upload() {
+    const p = buildPayload(true);
+    const parts = SG.sessionExport.splitExport(p);        // one paste normally; several (+ an index paste) only above ~3 MB
+    const jsons = parts.map(x => JSON.stringify(x));
+    const kb = Math.round(jsons.reduce((n, j) => n + j.length, 0) / 1024);
+    $('sendOut').textContent = 'Uploading ' + kb + ' KB (' + p.throws.length + ' throws, ' + p.motion.length + ' raw samples' + (parts.length > 1 ? ', ' + parts.length + ' parts' : '') + ') ...';
+    const links = []; let used = '';
+    for (let i = 0; i < jsons.length; i++) {
+      const r = await postOne(jsons[i]);
+      if (r.err) { $('sendOut').textContent = 'Upload failed on part ' + (i + 1) + '/' + jsons.length + ' (' + r.err + '). ' + (links.length ? 'These parts DID upload: ' + links.join(' ') + ' ' : '') + 'Use "Copy data as text" instead.'; return null; }
+      links.push(r.link); used = r.name;
+    }
+    let lines = links;
+    if (links.length > 1) {
+      const index = { app: 'skatephone-toss', kind: 'upload-index', version: SG.VERSION, exportedAt: p.exportedAt, parts: links.map((u, i) => ({ k: i + 1, url: u, throws: parts[i].throws.length, motionRows: parts[i].motion.length })), tally: p.tally };
+      const r = await postOne(JSON.stringify(index));
+      lines = r.link ? [r.link + '   (index of ' + links.length + ' parts)'].concat(links.map((u, i) => u + '   (part ' + (i + 1) + ')')) : links.map((u, i) => u + '   (part ' + (i + 1) + ')');
+    }
+    $('uploadResult').hidden = false; $('uploadUrl').value = lines.join('\n'); $('uploadUrl').rows = Math.min(8, lines.length + 1);
+    $('uploadResult').querySelector('.uh').textContent = links.length > 1 ? 'Uploaded in ' + links.length + ' parts! Copy ALL of this and paste it in chat:' : 'Uploaded! Copy this and paste it in chat:';
+    $('sendOut').textContent = 'Uploaded ' + kb + ' KB to ' + used + ': ' + p.throws.length + ' throws, ' + p.session.throwsWithFullRaw + ' with full raw samples (' + p.motion.length + ' rows).';
+    return links[0];
   }
   async function copyText(text, okMsg) {
     try { await navigator.clipboard.writeText(text); return true; } catch (e) {
@@ -232,7 +236,7 @@
   }
   $('uploadBtn').addEventListener('click', upload);
   $('copyUrl').addEventListener('click', async () => {
-    const inp = $('uploadUrl'); inp.focus(); inp.select(); inp.setSelectionRange(0, 999);
+    const inp = $('uploadUrl'); inp.focus(); inp.select(); inp.setSelectionRange(0, inp.value.length);
     const ok = await copyText(inp.value); $('sendOut').textContent = ok ? 'Link copied.' : 'Could not auto-copy: long-press the link and choose Copy.';
   });
   $('copyData').addEventListener('click', async () => {
@@ -254,24 +258,45 @@
   }
   $('sendAll').addEventListener('click', () => send(false));
   $('sendTrim').addEventListener('click', () => send(true));
-  $('clearBuf').addEventListener('click', () => { App.recorder.clear(); labThrows.length = 0; prevSession = null; if (SG.persist) SG.persist.save(null); $('sendOut').textContent = 'Buffer cleared.'; });
-
-  // ---------- persist buffer across reloads ----------
-  function persistNow() {
-    if (!SG.persist) return;
-    const snap = App.recorder.snapshot(false);
-    if (!snap.motion.length && !labThrows.length) return;
-    SG.persist.save({ savedAt: new Date().toISOString(), version: SG.VERSION, motionCols: snap.motionCols, motion: compactRows(snap.motion, MOTION_DECIMALS),
-      oriCols: snap.oriCols, orientation: compactRows(snap.orientation, ORI_DECIMALS), events: snap.events, throws: labThrows.slice(-40) });
+  // ---------- v0.5: whole-session store: persist in IndexedDB, show count / size, clear ----------
+  let persistTimer = null, saving = false;
+  function persistNow(forceFlush) {
+    if (!SG.persist || saving) return;
+    if (forceFlush) session.flush(App.recorder);
+    if (!session.dirty) return;
+    session.dirty = false; saving = true;
+    SG.persist.saveSession(session.toJSON()).then(ok => { saving = false; if (!ok) session.dirty = true; });
   }
-  if (SG.persist) SG.persist.load().then(p => {
-    if (p && ((p.motion && p.motion.length) || (p.throws && p.throws.length))) {
-      prevSession = p;
-      $('sendOut').textContent = 'Restored previous session from ' + new Date(p.savedAt).toLocaleTimeString() + ': ' + (p.motion ? p.motion.length : 0) + ' samples, ' + (p.throws ? p.throws.length : 0) + ' tosses. It is included in Upload / Copy.';
-    }
+  function persistSoon() { if (persistTimer) return; persistTimer = setTimeout(() => { persistTimer = null; persistNow(false); }, 1500); }
+  function kbText(b) { return b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB'; }
+  function updateSessionInfo() {
+    const st = session.stats(), el = $('sessInfo'); if (!el) return;
+    const strays = labThrows.filter(t => SG.isStrayBurst(t)).length;
+    el.textContent = 'Session: ' + st.throws + ' throw' + (st.throws === 1 ? '' : 's') + (strays ? ' (' + strays + ' stray)' : '') + ' · raw for ' + st.withRaw + (st.pending ? ' (+' + st.pending + ' recording)' : '') +
+      ' · ' + st.motionRows.toLocaleString() + ' samples · ~' + kbText(st.bytes) + ' (upload ' + (st.bytes > SG.CAPTURE.maxPartChars ? 'splits into ' + Math.ceil(st.bytes / (SG.CAPTURE.maxPartChars * 0.9)) + ' links' : 'is 1 link') + ')' +
+      (st.full ? ' · FULL: older windows no longer captured - upload and clear' : '');
+  }
+  $('sessClear').addEventListener('click', () => {
+    const st = session.stats();
+    if (st.throws && !confirm('Clear the session? This deletes ' + st.throws + ' throws and ~' + kbText(st.bytes) + ' of raw data from this phone. Upload first if you want to keep it.')) return;
+    session.clear(); App.recorder.clear(); items = []; dots();
+    if (SG.persist) SG.persist.saveSession(null); session.dirty = false;
+    $('verdict').className = 'card verdict'; $('verdict').innerHTML = '<div class="vt">No toss yet</div>';
+    showTally(); updateSessionInfo(); markIntended('session cleared');
+    $('sendOut').textContent = 'Session cleared. Throws and raw data start from zero.';
   });
-  setInterval(persistNow, 5000);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) persistNow(); });
-  window.addEventListener('pagehide', persistNow);
-  window.SGLab = { openLab, closeLab, labThrows, buildPayload, upload };
+  if (SG.persist) {
+    SG.persist.dropLegacy();                                    // v0.3/v0.4 rolling-buffer snapshot is superseded
+    SG.persist.loadSession().then(prev => {
+      if (prev && session.restore(prev)) {
+        showTally(); updateSessionInfo();
+        $('sendOut').textContent = 'Restored ' + labThrows.length + ' throws and their raw data from earlier on this phone (Clear session wipes it).';
+      }
+    });
+  }
+  setInterval(() => { persistNow(false); updateSessionInfo(); }, 5000);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) persistNow(true); });
+  window.addEventListener('pagehide', () => persistNow(true));
+  updateSessionInfo();
+  window.SGLab = { openLab, closeLab, labThrows, buildPayload, upload, session };
 })();

@@ -18,5 +18,12 @@
     try { const db = await open(); return await new Promise((res, rej) => { const tx = db.transaction(STORE, 'readonly'); const q = tx.objectStore(STORE).get(KEY); q.onsuccess = () => res(q.result || null); q.onerror = () => rej(q.error); }); }
     catch (e) { return null; }
   }
-  SG.persist = { save, load };
+  // v0.5: the whole-session store lives under its own key; the v0.3/v0.4 rolling-buffer snapshot ('last') is no longer written
+  function put(key, obj) {
+    return open().then(db => new Promise((res, rej) => { const tx = db.transaction(STORE, 'readwrite'); if (obj == null) tx.objectStore(STORE).delete(key); else tx.objectStore(STORE).put(obj, key); tx.oncomplete = () => res(true); tx.onerror = () => rej(tx.error); })).catch(() => false);
+  }
+  function get(key) {
+    return open().then(db => new Promise((res, rej) => { const tx = db.transaction(STORE, 'readonly'); const q = tx.objectStore(STORE).get(key); q.onsuccess = () => res(q.result || null); q.onerror = () => rej(q.error); })).catch(() => null);
+  }
+  SG.persist = { save, load, put, get, saveSession: o => put('session', o), loadSession: () => get('session'), dropLegacy: () => put(KEY, null) };
 })(typeof window !== 'undefined' ? window : globalThis);

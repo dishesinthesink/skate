@@ -5,6 +5,9 @@
   const cfg = JSON.parse(JSON.stringify(DEF));
   const hooks = { throw: [], burst: [], hop: [] };
   const recorder = new SG.Recorder(60000);
+  // v0.5: whole-session raw capture for every throw / burst (persisted by lab.js); one 'epoch' per page load (timeStamp restarts)
+  const session = new SG.SessionStore();
+  session.epochs[0].perfOrigin = Math.round(Date.now() - performance.now()); session.epochs[0].version = SG.VERSION; session.epochs[0].userAgent = navigator.userAgent;
   let learned = null;
   try { learned = JSON.parse(localStorage.getItem(SG.CAL_KEY)); } catch (e) { learned = null; }
   // v0.3.1: clamp learned thresholds saved by v0.3 (e.g. free-fall 0.95 g) into safe ranges and save the clamped copy back,
@@ -23,7 +26,7 @@
   let pendingCal = null, lastRec = null, evCount = 0, evRate = 0, running = false, wake = null;
 
   function save() {
-    try { localStorage.setItem(LS, JSON.stringify({ axesVer: 3, stance: cfg.stance, flipSign: cfg.flipSign, yawBacksideSign: cfg.yawBacksideSign, score, best, throws: throws.slice(-25) })); } catch (e) { /* quota */ }
+    try { localStorage.setItem(LS, JSON.stringify({ axesVer: 3, stance: cfg.stance, flipSign: cfg.flipSign, yawBacksideSign: cfg.yawBacksideSign, score, best, throws: throws.slice(-25).map(t => Object.assign({}, t, { samples: [] })) })); } catch (e) { /* quota */ }
   }
 
   // ---------- engine ----------
@@ -94,6 +97,7 @@
     const t = isFinite(e.timeStamp) && e.timeStamp > 0 ? e.timeStamp : performance.now();
     const uu = u && u.x != null ? [u.x, u.y, u.z] : null;
     recorder.motion(t, e.interval, [a.x, a.y, a.z], uu, [r.alpha, r.beta, r.gamma]);
+    session.tick(t, recorder);
     engine.push({ t, iv: e.interval, a: [a.x, a.y, a.z], u: uu, r: [r.alpha, r.beta, r.gamma] });
   }
   function onOri(e) {
@@ -192,6 +196,6 @@
     try { localStorage.removeItem(SG.CAL_KEY); } catch (e) { /* ignore */ }
     syncInv(); save();
   }
-  window.SGApp = { cfg, engine, hooks, recorder, start, resetCfg, save, msg, isRunning: () => running, evHz: () => recorder.hz(), getLearned: () => learned, learnedFix, setLearned: L => { learned = L; try { localStorage.setItem(SG.CAL_KEY, JSON.stringify(L)); } catch (e) { /* ignore */ } } };
+  window.SGApp = { cfg, engine, hooks, recorder, session, start, resetCfg, save, msg, isRunning: () => running, evHz: () => recorder.hz(), getLearned: () => learned, learnedFix, setLearned: L => { learned = L; try { localStorage.setItem(SG.CAL_KEY, JSON.stringify(L)); } catch (e) { /* ignore */ } } };
   window.__SG = window.SGApp;
 })();

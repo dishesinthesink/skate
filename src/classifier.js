@@ -56,6 +56,10 @@
     const screenUp = tiltKnown && tilt <= q.screenUpTiltDeg;
     const bail = tilt > q.bailTiltDeg || (!screenUp && (Math.abs(F.resid) > q.bailFlipDeg || Math.abs(P.resid) > q.bailPitchDeg));
     const sloppy = !bail && (tilt > q.sloppyTiltDeg || (S.n !== 0 || Math.abs(shoveSigned) > 20) && Math.abs(S.resid) > q.sloppyYawDeg);
+    // v0.5: say so when a spin fell just short of a whole shove unit (Dillon's v0.4 session: a 98 deg yaw read as "Ollie")
+    if (S.n === 0 && P.n === 0 && F.n === 0 && Math.abs(shoveSigned) >= 60) {
+      out.note = 'under-rotated: only ' + Math.round(Math.abs(shoveSigned)) + '° of yaw (a 180 counts from ' + Math.round(q.shoveMin * 180) + '°)';
+    }
     out.attempt = name;
     if (bail) {
       out.landing = 'bail'; out.name = 'BAILED';
