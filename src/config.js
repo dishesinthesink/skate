@@ -52,7 +52,10 @@
       fallbackRunSamples: 3,  // ... for at least this many consecutive samples (v0.3: 4 -> 3)
       spinTossMinDeg: 200,    // (b) long-axis roll at least this much ...
       spinTossPeakDps: 600,   // ... and peak rotation rate at least this ...
-      spinTossMaxMinAG: 0.8,  // ... and |a| dipped below this at some point => count as a toss
+      spinTossMaxMinAG: 0.8,  // (b) ... and min |a| during the spin below this
+      fastSpinPeakDps: 1000,  // v0.4 (c) long-axis peak rate at least this ...
+      fastSpinMinDeg: 250,    // ... and long-axis roll at least this => count as a toss even if |a| never dipped (off-centre sensor
+                              //     reads centripetal acceleration: Dillon's uncounted heelflip, peak 1681 deg/s, min |a| 1.01 g)
       fallbackMinDeg: 150,    // ... and some axis rotated at least this much
       fallbackMinMs: 120, fallbackMaxMs: 1800,
       mergeBurst: true        // if the air window under-counts flip vs. the rotation burst, use the burst's numbers
@@ -97,7 +100,7 @@
 
   SG.TRICK_NAMES = SG.DEFAULT_CONFIG.rules.map(r => r.name).concat(['540 Kickflip', '540 Shove-It', '720 Heelflip', 'Impossible', 'BAILED']);
 
-  SG.VERSION = '0.3.1';
+  SG.VERSION = '0.4';
   SG.CAL_KEY = 'skatephone.cal.v2';   // v2: axis mapping fixed; v1 learned values are discarded
 
   const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
@@ -105,7 +108,10 @@
 
   /* items: [{flipDeg (raw sensor sign), airMs|null, airP80G|null, minAG, peakGamma}]  from the user's 5 kickflips.
    * returns learned values or {error}. */
-  SG.learnFromThrows = function (items, stance) {
+  /* intended: optional "Trick I'm attempting" during calibration. v0.4: the sign is learned relative to the intended trick, so
+   * calibrating with 5 HEELFLIPS (Dillon, v0.3.1 upload: median -357 deg) no longer stores flipSign -1, which would have swapped
+   * Kickflip and Heelflip labels. Without an intended trick, keep the sign already in use instead of flipping it. */
+  SG.learnFromThrows = function (items, stance, intended, currentFlipSign) {
     const use = items.filter(i => Math.abs(i.flipDeg) >= 100);
     if (use.length < 3) return { error: 'Only ' + use.length + ' usable throws (need >= 3 with at least 100 deg of roll).' };
     const pos = use.filter(i => i.flipDeg > 0).length, neg = use.length - pos;
@@ -113,8 +119,14 @@
     const st = stance === 'goofy' ? -1 : 1;
     const mags = use.map(i => Math.abs(i.flipDeg));
     const ff = use.filter(i => i.airP80G != null && i.airMs != null);
-    const L = { n: use.length, consistency: +consistency.toFixed(2), flipSign: dom * st, stance,
+    const dir = SG.intendedFlipDir(intended);
+    let flipSignLearned;
+    if (dir !== 0) flipSignLearned = dom * dir * st;          // intended kickflip-type: dom; intended heelflip-type: -dom
+    else if (currentFlipSign === 1 || currentFlipSign === -1) flipSignLearned = currentFlipSign;   // unknown intent: keep current
+    else flipSignLearned = dom * st;
+    const L = { n: use.length, consistency: +consistency.toFixed(2), flipSign: flipSignLearned, stance, intendedTrick: intended || null,
       medianFlipDeg: Math.round(median(use.map(i => i.flipDeg))), learnedAt: new Date().toISOString(), notes: [] };
+    if (dir === 0 && flipSignLearned !== dom * st) L.notes.push('Calibration rolls were in the ' + (dom > 0 ? '+' : '-') + ' direction but no intended trick was selected, so the flip sign was kept as it was. Pick the trick in "Trick I\'m attempting" before calibrating.');
     if (consistency < 0.8) L.notes.push('Roll direction was mixed (' + pos + ' + / ' + neg + ' -). Sign taken from the majority.');
     L.flipMin = +clamp(0.8 * Math.min.apply(null, mags) / 360, SG.LEARNED_LIMITS.flipMin[0], 0.62).toFixed(2);
     L.burstEnterDps = Math.round(clamp(0.35 * median(use.map(i => i.peakRoll || i.peakBeta || 0)), SG.LEARNED_LIMITS.burstEnterDps[0], 400));
@@ -141,6 +153,18 @@
    *      flip-sized roll (>= 200 deg): use the burst even if the tiny air roll has the opposite sign.
    *  (3) slower spin, same direction: burst is >= 30 deg larger AND clearly closer to a whole number of flips (by >= 20 deg),
    *      e.g. Dillon's v0.3 toss 4: air 293 deg vs burst 332 deg. */
+  /* v0.4: "Trick I'm attempting" choices in the Kickflip Lab, and which long-axis roll direction each one implies.
+   * +1 = kickflip direction, -1 = heelflip direction, 0 = no flip / unknown. */
+  SG.INTENDED_TRICKS = ['Ollie', 'Kickflip', 'Heelflip', 'Pop Shove-It', 'Frontside Shove-It', '360 Shove-It', 'Varial Kickflip',
+    'Varial Heelflip', 'Hardflip', 'Inward Heelflip', '360 Flip', 'Laser Flip', 'Double Kickflip', 'Double Heelflip', 'Other'];
+  SG.intendedFlipDir = function (name) {
+    if (!name) return 0;
+    const n = String(name).toLowerCase();
+    if (/heelflip|laser|inward/.test(n)) return -1;
+    if (/kickflip|hardflip|360 flip/.test(n)) return 1;
+    return 0;
+  };
+
   SG.burstReplacesAir = function (airB, burstB) {
     if (airB == null || burstB == null || !isFinite(airB) || !isFinite(burstB)) return false;
     const af = Math.abs(airB), bf = Math.abs(burstB);
@@ -171,6 +195,15 @@
       const v = +Math.min(SG.LEARNED_LIMITS.ffExitG[1], out.ffEnterG + 0.25).toFixed(2);
       changed.push('ffExitG ' + out.ffExitG + ' -> ' + v); out.ffExitG = v;
     }
+    // v0.4: a v0.3/v0.3.1 guided calibration assumed the 5 throws were kickflips. Dillon calibrated with 5 heelflips, so his phone
+    // stored flipSign -1 (median -357 deg). Without an intended-trick stamp, a negative learned sign is ambiguous -> restore the
+    // default convention (regular: kickflip = +beta). Goofy keeps its own mirroring through cfg.stance.
+    const ver = String(out.learnedVersion || '');
+    if ((out.flipSign === -1) && !out.intendedTrick && !/^0\.4/.test(ver) && (out.stance || 'regular') === 'regular') {
+      changed.push('flipSign -1 -> 1 (v0.3.x calibration did not know which trick was thrown)');
+      out.flipSign = 1;
+    }
+    out.learnedVersion = SG.VERSION;
     if (changed.length) out.sanitizedAt = new Date().toISOString();
     return { L: out, changed };
   };

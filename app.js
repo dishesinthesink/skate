@@ -130,8 +130,6 @@
 
   // ---------- debug panel ----------
   $('gear').addEventListener('click', () => { const d = $('debug'); d.hidden = !d.hidden; if (!d.hidden) { updateDebugLast(); if (lastRec) drawPlot(lastRec); } });
-  const labels = ['(none)', 'Ollie'].concat(DEF.rules.filter(r => r.name !== 'Ollie').map(r => r.name), ['540 Kickflip', '540 Shove-It', 'BAILED']);
-  $('label').innerHTML = labels.map(l => '<option>' + l + '</option>').join('');
   $('simSel').innerHTML = DEF.rules.map((r, i) => '<option value="' + i + '">' + r.name + '</option>').join('') + '<option value="k540">540 Kickflip</option><option value="h720">720 Heelflip</option>';
   $('stance').addEventListener('change', e => { cfg.stance = e.target.value; save(); });
   $('invFlip').addEventListener('change', e => { cfg.flipSign = e.target.checked ? -DEF.flipSign : DEF.flipSign; save(); });
@@ -139,7 +137,6 @@
   $('resetCfg').addEventListener('click', () => { cfg.flipSign = DEF.flipSign; cfg.yawBacksideSign = DEF.yawBacksideSign; cfg.stance = 'regular'; syncInv(); save(); $('calMsg').textContent = 'Reset to defaults.'; });
   $('calFlip').addEventListener('click', () => { pendingCal = 'flip'; $('calMsg').textContent = 'Armed: throw a KICKFLIP now (your stance: ' + cfg.stance + ').'; });
   $('calYaw').addEventListener('click', () => { pendingCal = 'yaw'; $('calMsg').textContent = 'Armed: throw a POP SHOVE-IT (backside) now, no flip.'; });
-  $('saveLabel').addEventListener('click', () => { if (!lastRec) return; const v = $('label').value; lastRec.intended = v === '(none)' ? null : v; save(); updateDebugLast(); });
   $('clearAll').addEventListener('click', () => { throws = []; lastRec = null; save(); populateCount(); updateDebugLast(); });
   function populateCount() { $('count').textContent = throws.length; }
   function payload(list) { return { app: 'skatephone-toss', version: 1, exportedAt: new Date().toISOString(), userAgent: navigator.userAgent, config: cfg, throws: list }; }
@@ -157,7 +154,7 @@
     if (!lastRec) { $('last').textContent = 'no throw yet'; return; }
     const m = lastRec.measure, r = lastRec.result, f = x => (x == null ? '-' : x.toFixed(0));
     $('last').textContent =
-      r.name + ' [' + r.landing + ']' + (lastRec.intended ? '   (labelled: ' + lastRec.intended + ')' : '') + '\n' +
+      r.name + ' [' + r.landing + ']' + '\n' +
       'air ' + f(m.airMs) + ' ms   peak ' + f(m.peakW) + '°/s   clipped ' + m.clipped + '   gaps ' + m.gaps + '\n' +
       'FLIP(roll) ' + f(m.flipDeg) + '°   YAW(world) ' + f(m.yawDeg) + '°   PITCH ' + f(m.pitchDeg) + '°   tilt ' + f(m.tiltDeg) + '°\n' +
       'naive Σα ' + f(m.naive.alpha) + '  Σβ ' + f(m.naive.beta) + '  Σγ ' + f(m.naive.gamma) + '   samples ' + lastRec.samples.length;

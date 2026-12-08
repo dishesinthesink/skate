@@ -302,6 +302,8 @@
       //     the hand rarely exceeds ~600 deg/s; Dillon's missed kickflip: peak 2098 deg/s, ~388 deg of roll, min |a| 0.44 g)
       const longAxis = Math.abs(nv.beta);
       if (longAxis >= d.spinTossMinDeg && m.peakGamma !== undefined && Math.max(m.peakAlpha || 0, m.peakBeta || 0, m.peakGamma || 0) >= d.spinTossPeakDps && (m.minAG == null || m.minAG < d.spinTossMaxMinAG)) return true;
+      // (c) v0.4: very fast long-axis spin of ~a full flip, even with no |a| dip at all
+      if (d.fastSpinPeakDps && longAxis >= d.fastSpinMinDeg && Math.abs(m.peakBeta || 0) >= d.fastSpinPeakDps) return true;
       return false;
     }
     _belowRun(m) { return m.fallbackRun >= this.cfg.detect.fallbackRunSamples; }

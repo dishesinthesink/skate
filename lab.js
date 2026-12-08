@@ -5,6 +5,11 @@
   let items = [];            // calibration items for the current run
   let calActive = false;
   const labThrows = [];      // summaries (no raw samples) of every toss / burst seen this session
+  // v0.4: "Trick I'm attempting" - stays selected across throws, persisted in localStorage
+  const INTENT_KEY = 'skatephone.intended.v1';
+  let intended = null;
+  try { intended = localStorage.getItem(INTENT_KEY) || null; } catch (e) { /* ignore */ }
+  if (intended && SG.INTENDED_TRICKS.indexOf(intended) < 0) intended = null;
   const f0 = x => (x == null || !isFinite(x) ? '-' : Math.round(x));
   const sgn = x => (x >= 0 ? '+' : '') + Math.round(x);
   const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
@@ -54,19 +59,85 @@
     ];
     if (rec.reason) rows.push(['Why', rec.reason]);
     if (r.note) rows.push(['Note', r.note]);
+    let matchHtml = '';
+    if (rec.intended) {
+      const mt = rec.match !== undefined ? rec.match : matchOf(rec);
+      const cls = mt === 'MATCH' ? 'yes' : mt === 'MISS' ? 'no' : 'na';
+      const bailedSame = mt === 'MISS' && detected && r.landing === 'bail' && r.attempt === rec.intended;
+      const txt = mt ? (bailedSame ? 'MISS (right trick, bailed)' : mt) : 'no check';
+      matchHtml = '<div class="match ' + cls + '">' + esc(txt) + '</div>';
+      const detTxt = !detected ? 'spin seen, toss not detected' : (r.landing === 'bail' ? 'BAILED' + (r.attempt ? ' (tried ' + r.attempt + ')' : '') : r.name);
+      rows.unshift(['Attempting', rec.intended + (mt ? '   → detected: ' + detTxt : '')]);
+    }
     $('verdict').className = 'card verdict ' + (detected ? 'ok' : 'no');
-    $('verdict').innerHTML = '<div class="vt">' + esc(title) + '</div><div class="vbig">' + esc(detected ? r.name : 'no toss') + '</div>' +
+    $('verdict').innerHTML = '<div class="vt">' + esc(title) + '</div><div class="vbig">' + esc(detected ? r.name : 'no toss') + '</div>' + matchHtml +
       rows.map(x => '<div class="vr"><span>' + esc(x[0]) + '</span><b>' + esc(x[1]) + '</b></div>').join('');
   }
+
+  // ---------- intended trick selector + tally ----------
+  function markIntended(reason) {
+    const t = +performance.now().toFixed(1);   // same clock as devicemotion event.timeStamp
+    App.recorder.event({ kind: 'intended', t, tStart: t, tEnd: t, intended, reason, wallClock: new Date().toISOString() });
+  }
+  function initIntent() {
+    const sel = $('intentSel');
+    sel.innerHTML = '<option value="">(not set)</option>' + SG.INTENDED_TRICKS.map(t => '<option>' + esc(t) + '</option>').join('');
+    sel.value = intended || '';
+    sel.addEventListener('change', () => {
+      intended = sel.value || null;
+      try { if (intended) localStorage.setItem(INTENT_KEY, intended); else localStorage.removeItem(INTENT_KEY); } catch (e) { /* ignore */ }
+      markIntended('changed');
+      showTally();
+    });
+    markIntended('session start');
+  }
+  function tallyRows() {
+    const by = {};
+    labThrows.forEach(t => {
+      const k = t.intended || '(not set)';
+      const b = by[k] || (by[k] = { n: 0, match: 0, detected: 0, names: {} });
+      b.n++;
+      if (t.detected !== 'none') b.detected++;
+      if (t.match === 'MATCH') b.match++;
+      const nm = t.detected === 'none' ? 'not counted' : t.result.name;
+      b.names[nm] = (b.names[nm] || 0) + 1;
+    });
+    return by;
+  }
+  function showTally() {
+    const by = tallyRows();
+    const keys = Object.keys(by);
+    if (!keys.length) { $('tally').innerHTML = intended ? '<div class="tl cur"><span>Attempting: ' + esc(intended) + '</span><span>0 throws</span></div>' : ''; return; }
+    // current intended first
+    keys.sort((a, b) => (a === intended ? -1 : b === intended ? 1 : 0));
+    $('tally').innerHTML = keys.map(k => {
+      const b = by[k];
+      const score = (k === '(not set)' || k === 'Other') ? b.detected + '/' + b.n + ' detected' : b.match + '/' + b.n + ' match';
+      const det = Object.keys(b.names).map(nm => nm + ' ×' + b.names[nm]).join(', ');
+      return '<div class="tl' + (k === intended ? ' cur' : '') + '"><span>' + esc(k) + '</span><span>' + esc(score) + ' <small>(' + esc(det) + ')</small></span></div>';
+    }).join('');
+  }
+  initIntent();
 
   function summarize(rec) {
     const c = JSON.parse(JSON.stringify(rec)); delete c.samples; delete c.samplesCols;
     return c;
   }
+  // MATCH / MISS: detected trick vs intended. Uses result.attempt so a bailed heelflip still shows which trick was attempted.
+  function matchOf(rec) {
+    if (!rec.intended || rec.intended === 'Other') return null;
+    if (rec.detected === 'none') return 'MISS';
+    if (rec.result && rec.result.landing === 'bail') return 'MISS';
+    const got = (rec.result && (rec.result.attempt || rec.result.name)) || '';
+    return got === rec.intended ? 'MATCH' : 'MISS';
+  }
   function onToss(rec) {
+    rec.intended = intended;                       // stamped at detection time
+    rec.match = matchOf(rec);
     labThrows.push(summarize(rec));
-    App.recorder.event({ id: rec.id, kind: rec.kind, detected: rec.detected, tStart: rec.tStart, tEnd: rec.tEnd, name: rec.result.name });
-    verdict(rec); showCal(rec);
+    App.recorder.event({ id: rec.id, kind: rec.kind, detected: rec.detected, tStart: rec.tStart, tEnd: rec.tEnd, name: rec.result.name,
+      intended: rec.intended, match: rec.match });
+    verdict(rec); showCal(rec); showTally();
     $('labMsg').textContent = rec.detected === 'none' ? 'Spin seen but no toss. ' + rec.reason : 'Toss recorded.';
   }
   App.hooks.throw.push(onToss);
@@ -80,7 +151,8 @@
   $('calStart').addEventListener('click', () => {
     if (!App.isRunning()) App.start();
     items = []; calActive = true; cfg.stance = $('labStance').value; App.save(); dots();
-    $('calOut').textContent = 'Throw KICKFLIP #1 of 5 now (stance: ' + cfg.stance + '). Any consistent kickflip-style roll counts.';
+    $('calOut').textContent = 'Throw ' + (SG.intendedFlipDir(intended) !== 0 ? intended.toUpperCase() : 'KICKFLIP') + ' #1 of 5 now (stance: ' + cfg.stance + ').' +
+      (SG.intendedFlipDir(intended) === 0 ? ' Tip: pick Kickflip or Heelflip in "Trick I\'m attempting" first so the flip direction is learned correctly.' : '');
   });
   $('labStance').addEventListener('change', e => { cfg.stance = e.target.value; App.save(); });
   $('calUndo').addEventListener('click', () => { items.pop(); dots(); });
@@ -90,9 +162,9 @@
     if (Math.abs(m.flipDeg) < 100) { $('calOut').textContent = 'That one only rolled ' + sgn(m.flipDeg) + '° - not counted. Flick it round its long axis harder and throw again.'; return; }
     items.push({ flipDeg: m.flipDeg, airMs: rec.detected === 'freefall' ? m.airMs : null, airP80G: rec.detected === 'freefall' ? m.airP80G : null, minAG: m.minAG, peakGamma: m.peakGamma, peakRoll: m.peakBeta });
     dots();
-    if (items.length < 5) { $('calOut').textContent = 'Got it (' + sgn(m.flipDeg) + '°). Throw KICKFLIP #' + (items.length + 1) + ' of 5.'; return; }
+    if (items.length < 5) { $('calOut').textContent = 'Got it (' + sgn(m.flipDeg) + '°). Throw ' + (SG.intendedFlipDir(intended) !== 0 ? intended.toUpperCase() : 'KICKFLIP') + ' #' + (items.length + 1) + ' of 5.'; return; }
     calActive = false;
-    const L = SG.learnFromThrows(items, cfg.stance);
+    const L = SG.learnFromThrows(items, cfg.stance, intended, cfg.flipSign);
     if (L.error) { $('calOut').textContent = L.error; return; }
     SG.applyLearned(cfg, L); App.setLearned(L); App.save(); showLearned();
   }
@@ -128,6 +200,7 @@
       measuredMotionHz: +App.evHz().toFixed(1), eventCounts: { motion: App.recorder.nm, orientation: App.recorder.no }, trimmed: !!trim,
       learned: App.getLearned(), config: { stance: cfg.stance, flipSign: cfg.flipSign, yawBacksideSign: cfg.yawBacksideSign, rateAxes: cfg.rateAxes, detect: cfg.detect, quant: cfg.quant },
       throws: labThrows.slice(-40), calibrationItems: items,
+      intendedNow: intended, intendedMarkers: snap.events.filter(e => e.kind === 'intended'), tally: tallyRows(),
       motionCols: snap.motionCols, motion: compactRows(snap.motion, MOTION_DECIMALS), oriCols: snap.oriCols, orientation: compactRows(snap.orientation, ORI_DECIMALS), events: snap.events };
     if (prevSession) p.previousSession = prevSession;
     return p;

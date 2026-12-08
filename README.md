@@ -108,3 +108,23 @@ thresholds, but the guided calibration had saved **free-fall enter 0.95 g / exit
   interval 0.0167 s into 0.02 s. Motion column labels now say rotationRate alpha=X (short axis), beta=Y (long axis), gamma=Z.
 - Tests: `node test/raw-replay-v03.js` replays the raw v0.3 stream through the full engine with timestamp dt (engine restarted at the
   3 s trim gap): exactly 5 Kickflips with defaults and with the saved learned values.
+
+## v0.4 - "Trick I'm attempting" selector, one missed heelflip, heelflip calibration sign
+Dillon's v0.3.1 upload (`test/fixtures/dillon-heelflips-v031-raw.json`, 5 heelflips he called out, but the buffer holds 29 records):
+5 earlier kickflips (+beta 345..372), 2 bailed upside-down attempts, and 22 heelflip-direction spins (beta -327..-404). His 5 calibrated
+heelflips are the last segment (+49.9..+54.8 s), all shown as Heelflip, clean, air 300-383 ms, min |a| 0.26-0.47 g.
+- One earlier heelflip (+25.9 s, beta -371, peak beta 1681 deg/s) was classified Heelflip but **not counted as a toss**: the spin-toss
+  fallback required min |a| < 0.8 g, and the off-centre sensor read ~1.01 g during the fast spin. New fast-spin rule (c) in the burst
+  fallback: long-axis peak rate >= 1000 deg/s and |long-axis roll| >= 250 deg counts as a toss even with no |a| dip.
+- The guided calibration assumed kickflips, so calibrating with 5 heelflips saved **flipSign -1** (would swap Kickflip/Heelflip next
+  load). Learning is now intent-aware (`SG.learnFromThrows(items, stance, intended, currentFlipSign)`), and a saved flipSign -1 from
+  v0.3.x without an intended trick is migrated back to +1 on load (regular stance).
+- Lab: big dropdown **"Trick I'm attempting"** near the top (Ollie, Kickflip, Heelflip, Pop Shove-It, Frontside Shove-It, 360 Shove-It,
+  Varial Kickflip, Varial Heelflip, Hardflip, Inward Heelflip, 360 Flip, Laser Flip, Double Kickflip, Double Heelflip, Other),
+  persisted in localStorage (`skatephone.intended.v1`). Each toss is stamped with `intended` + `match` (MATCH/MISS) at detection time;
+  the verdict card shows a MATCH/MISS badge; a running tally per intended trick (e.g. "Heelflip 4/5 match"). Exports (Upload / Copy URL /
+  Copy data) include `intended`/`match` per toss, `intendedNow`, `tally`, and `intended` markers in `events` (session start + each
+  change, same clock as motion timestamps) so undetected bursts can be aligned. The old per-throw "Label last throw" dropdown was removed.
+- Tests: `node test/raw-replay-heelflips.js` replays the raw heelflip stream (timestamp dt, engine restarted at trim gaps): last
+  segment = exactly 5 Heelflips with defaults and with the saved learned values; full buffer = 5 Kickflips, 22 Heelflips, 2 bails, no
+  uncounted bursts.

@@ -123,7 +123,15 @@ function runAll(spec, cfg) {
   check('learn: positive roll => flipSign +1 (regular)', L.flipSign === 1 && L.n === 5, JSON.stringify(L));
   const Lg = SG.learnFromThrows(items, 'goofy'); check('learn: goofy flips the stored sign', Lg.flipSign === -1);
   const neg = [mk(-1), mk(-1), mk(-1), mk(-1, { scale: 0.9 }), mk(-1)];
-  check('learn: negative roll => flipSign -1', SG.learnFromThrows(neg, 'regular').flipSign === -1);
+  // v0.4: without an intended trick, negative calibration rolls no longer flip the stored sign (Dillon calibrated with heelflips)
+  check('learn: negative roll, no intended trick => keep current sign (+1)', SG.learnFromThrows(neg, 'regular', null, 1).flipSign === 1);
+  check('learn: negative roll + intended Heelflip => flipSign +1', SG.learnFromThrows(neg, 'regular', 'Heelflip', 1).flipSign === 1);
+  check('learn: negative roll + intended Kickflip => flipSign -1 (device really mirrored)', SG.learnFromThrows(neg, 'regular', 'Kickflip', 1).flipSign === -1);
+  check('learn: positive roll + intended Heelflip => flipSign -1', SG.learnFromThrows(items, 'regular', 'Heelflip', 1).flipSign === -1);
+  const mig = SG.sanitizeLearned({ flipSign: -1, stance: 'regular', medianFlipDeg: -357 });
+  check('migrate: v0.3.x saved flipSign -1 (regular, no intended) => +1', mig.L.flipSign === 1, JSON.stringify(mig.changed));
+  const keep = SG.sanitizeLearned({ flipSign: -1, stance: 'regular', intendedTrick: 'Kickflip', learnedVersion: '0.4' });
+  check('migrate: v0.4 learned sign with intended trick kept', keep.L.flipSign === -1);
   check('learn: thresholds sane', L.ffEnterG >= 0.65 && L.ffEnterG <= 0.95 && L.minAirMs >= 100 && L.minAirMs <= 200 && L.flipMin >= 0.35 && L.flipMin <= 0.62 && L.burstEnterDps >= 150, `ffEnterG=${L.ffEnterG} ffExitG=${L.ffExitG} minAirMs=${L.minAirMs} flipMin=${L.flipMin} burstEnterDps=${L.burstEnterDps}`);
   check('learn: too few usable throws => error', !!SG.learnFromThrows([mk(1), { flipDeg: 20, airMs: 300 }, { flipDeg: 10 }], 'regular').error);
   const cfg = clone(cfgBase); SG.applyLearned(cfg, L); check('applyLearned updates cfg', cfg.detect.ffEnterG === L.ffEnterG && cfg.quant.flipMin === L.flipMin && cfg.flipSign === L.flipSign);

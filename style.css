@@ -69,3 +69,13 @@ header{display:flex;align-items:flex-end;gap:22px;padding:10px 4px 0}
 .upload{background:rgba(0,0,0,.35);border-radius:14px;padding:12px;margin:8px 0}
 .upload .uh{font-weight:800;margin-bottom:6px}
 .upload input{width:100%;font-size:20px;font-weight:800;padding:10px;border-radius:10px;border:0;margin-bottom:8px;color:#062a70;-webkit-user-select:all;user-select:all}
+
+/* v0.4: "Trick I'm attempting" selector + tally */
+.intent{background:rgba(255,122,26,.22);border:2px solid #ff7a1a}
+.intentlbl{display:block;font-weight:900;font-size:18px;text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px}
+.lab select.intentsel{display:block;width:100%;font-size:24px;font-weight:900;padding:14px 12px;border-radius:12px;background:#fff;color:#062a70}
+.tally{margin-top:8px;font-size:16px;line-height:1.45;font-weight:700}
+.tally .tl{display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-bottom:1px solid rgba(255,255,255,.15)}
+.tally .tl.cur{color:#ffd27a}
+.match{display:inline-block;font-weight:900;font-size:22px;padding:4px 12px;border-radius:10px;margin:2px 0 6px}
+.match.yes{background:#1faa55;color:#fff} .match.no{background:#d23b2a;color:#fff} .match.na{background:rgba(255,255,255,.2);color:#fff}
