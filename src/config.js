@@ -39,6 +39,14 @@
       maxAirMs: 3000,         // longer = cancel
       postMs: 250,            // collect this long after the catch to read final orientation
       cooldownMs: 400,
+      // --- v0.6.1 re-arm after a catch (palm wobble / settling / catch rebound used to re-enter 'air' and wipe the trick call)
+      launchG: 1.5,           // a new takeoff needs a launch push before it: peak |a| >= this ... (Dillon's real tosses 1.83-6.3 g)
+      launchArmedG: 1.3,      // ... relaxed to this once the phone has settled in the hand (palm wobble peaks <= 1.28 g)
+      launchWindowMs: 400,    // ... within this long before free-fall starts
+      rearmSettleMs: 250,     // 'settled in the hand' = |a| within rearmSettleG of 1 g and |rate| < rearmSettleDps for this long
+      rearmSettleG: 0.15,
+      rearmSettleDps: 80,
+      airShowMs: 90,          // only report 'IN THE AIR' to the UI after this much uninterrupted free-fall
       clipDps: 1950,          // gyro saturation guard (iPhone gyro full scale ~2000 deg/s)
       maxGapMs: 60,           // flag gaps between samples above this
       // --- rotation-burst fallback detector (works even when free-fall is marginal)
@@ -100,7 +108,7 @@
 
   SG.TRICK_NAMES = SG.DEFAULT_CONFIG.rules.map(r => r.name).concat(['540 Kickflip', '540 Shove-It', '720 Heelflip', 'Impossible', 'BAILED']);
 
-  SG.VERSION = '0.6';
+  SG.VERSION = '0.6.1';
   SG.CAL_KEY = 'skatephone.cal.v2';   // v2: axis mapping fixed; v1 learned values are discarded
 
   const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));

@@ -166,3 +166,15 @@ Open it from the **TRICK GUIDE** button on the main screen (or the "Trick Guide"
 - Sign check: the animation's directions were verified against rotationRate vs orientation-derived rates on the v0.3 upload (correlation 0.94 beta, 0.93 alpha): right-hand rule - +beta = RIGHT edge dips first, -gamma (backside, regular) = clockwise seen from above with the screen up.
 - Tests (`node test/guide.js`, 41 checks): table contents, signs, every trick classifies as itself from the animation totals (regular, goofy, mirrored signs), the real engine detects each one at the guide air time, and the animation's pose path differentiated into body gyro rates (+ free-fall accel) is detected as the intended trick by the engine. Also threshold-from-config and DOM-wiring checks.
 - Air time in the animation is a coaching value (`G.AIR`), not measured. No service worker / offline cache exists in this app; assets are versioned with `?v=0.6`.
+
+## v0.6.1 - "back to IN THE AIR" after a landed trick (palm wobble)
+Bug (Dillon, iPhone 14 Pro): after a correct kickflip call the screen went back to "IN THE AIR" while the phone was still in his palm.
+
+Cause: the free-fall detector started a takeoff on any 2 samples of |a| < 0.75 g. Palm wobble, settling and the catch-impact rebound produce short dips like that (Dillon's v0.3 upload: 2 samples at 0.67 g, +10.4 s, no push before it), and the UI showed "IN THE AIR" the moment the engine entered 'air'. A short dip then ended as a "hop" ("Tiny hop ignored ...") - the trick call was already gone.
+
+Changes:
+- **Launch-push rule** (`src/engine.js`, `cfg.detect`): a free-fall dip only becomes a takeoff if a launch push preceded it (peak |a| in the 400 ms before the dip): >= `launchG` 1.5 g after a catch until the phone has settled in the hand, >= `launchArmedG` 1.3 g once settled. "Settled" = |a| within 0.15 g of 1 g and |rate| < 80 deg/s for 250 ms. Dillon's real tosses: launch push 1.83-6.3 g. Palm wobble: <= 1.28 g.
+- **Burst fallback**: a burst that starts right after a catch (not yet settled / in cooldown) and would be promoted to a toss must also have a launch push >= 1.5 g; otherwise it is reported as a non-counted burst with `palm: true` (no "Spin seen but no toss" message).
+- **Confirmed airborne for the UI**: the engine fires `onAirShown` only after `airShowMs` (90 ms) of uninterrupted free-fall, or when the toss lands as a real throw. Short dips that end as hops are never shown and post no "tiny hop" message.
+- **Result hold** (`app.js`): a trick call stays the headline for 1.6 s (`RESULT_HOLD_MS`), and while a rotation burst is running; a confirmed next toss in that window appears as the sub-line ("in the air...", "catch it..."). A shown hop restores the last trick call.
+- Tests: `node test/rearm-v061.js` (17 checks) - synth kickflip + real palm-wobble segment from the v0.3 upload (`test/fixtures/dillon-palmwobble-v03.json`), then the real next kickflip; 4 rapid-fire kickflips; softer 1.28 g launch after settling; all raw uploads unchanged.

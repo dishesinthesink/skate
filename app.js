@@ -23,6 +23,8 @@
   const signsValid = (store.axesVer || 0) >= 3;
   ['stance', 'flipSign', 'yawBacksideSign'].forEach(k => { if (k === 'stance' || signsValid) if (store[k] != null && !(learned && k !== 'yawBacksideSign')) cfg[k] = store[k]; });
   let throws = store.throws || [], score = store.score || 0, streak = 0, best = store.best || 0;
+  const RESULT_HOLD_MS = 1600;      // v0.6.1: minimum time a trick call stays on screen as the headline
+  let lastShown = null;
   let pendingCal = null, lastRec = null, evCount = 0, evRate = 0, running = false, wake = null;
 
   function save() {
@@ -31,10 +33,16 @@
 
   // ---------- engine ----------
   const handlers = {
-    onState(s) { setScreen(s); },
-    onHop(h) { msg(h.reason === 'hop' ? 'Tiny hop ignored (' + Math.round(h.airMs) + ' ms in the air). Toss it higher.' : 'Air time too long - cancelled.'); setScreen('idle'); hooks.hop.forEach(f => f(h)); },
+    // v0.6.1: the screen only says IN THE AIR once the toss is confirmed
+    // (onAirShown: >= airShowMs of uninterrupted free-fall). Unconfirmed dips (palm wobble) never touch the screen.
+    onState(s) { if ((s !== 'air' && s !== 'post') || engine.shown) setScreen(s); },
+    onAirShown() { setScreen('air'); },
+    onHop(h) {
+      if (h.shown) { msg(h.reason === 'hop' ? 'Tiny hop ignored (' + Math.round(h.airMs) + ' ms in the air). Toss it higher.' : 'Air time too long - cancelled.'); restoreLast(); }
+      setScreen('idle'); hooks.hop.forEach(f => f(h));
+    },
     onThrow(rec) { handleThrow(rec); hooks.throw.forEach(f => f(rec)); },
-    onBurst(rec) { msg('Spin seen but no toss: ' + rec.reason); hooks.burst.forEach(f => f(rec)); }
+    onBurst(rec) { if (!rec.palm) msg('Spin seen but no toss: ' + rec.reason); hooks.burst.forEach(f => f(rec)); }
   };
   const engine = new SG.Engine(cfg, handlers);
 
@@ -42,9 +50,13 @@
     const el = $('screen');
     el.classList.remove('idle', 'air', 'post', 'cooldown');
     el.classList.add(state);
-    if (state === 'air') { show('IN THE AIR', '', false); }
-    if (state === 'post') { show('CATCH IT', '', false); }
+    // v0.6.1: keep a fresh trick call on screen for RESULT_HOLD_MS; a confirmed next toss inside that window (rapid-fire)
+    // shows as the sub-line instead of replacing the name
+    const holding = lastShown && (performance.now() - lastShown.at < RESULT_HOLD_MS || !!(engine.live && engine.live.burst));
+    if (state === 'air') { if (holding) $('sub').textContent = 'in the air\u2026'; else show('IN THE AIR', '', false); }
+    if (state === 'post') { if (holding) $('sub').textContent = 'catch it\u2026'; else show('CATCH IT', '', false); }
   }
+  function restoreLast() { if (lastShown) show(lastShown.name, lastShown.sub, lastShown.bail); }
   function fit() {
     const t = $('trick'), words = t.textContent.split(/\s+/);
     const longest = Math.max.apply(null, words.map(w => w.length)), lines = words.length;
@@ -65,7 +77,8 @@
     lastRec = rec;
     if (!$('rec').checked) rec.samples = [];
     throws.push(rec); if (throws.length > 60) throws.shift();
-    show(r.name, [r.sub, r.landing === 'sloppy' ? 'sketchy landing' : ''].filter(Boolean).join(' · '), r.landing === 'bail');
+    const sub = [r.sub, r.landing === 'sloppy' ? 'sketchy landing' : ''].filter(Boolean).join(' · ');
+    show(r.name, sub, r.landing === 'bail'); lastShown = { name: r.name, sub, bail: r.landing === 'bail', at: performance.now() };
     if (r.landing === 'bail') { streak = 0; if (r.attempt) msg('Tried: ' + r.attempt + '. ' + r.sub); }
     else { streak++; score += r.points * Math.max(1, Math.min(streak, 5)); best = Math.max(best, streak); msg(r.note || ('+' + r.points + (streak > 1 ? ' x' + Math.min(streak, 5) + ' streak' : ''))); }
     const li = document.createElement('li'); li.textContent = r.name; li.className = r.landing;

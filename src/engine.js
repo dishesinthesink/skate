@@ -53,7 +53,8 @@
     reset() {
       this.buf = []; this.state = 'idle'; this.ffRun = 0; this.coolUntil = -1; this.lastOri = null;
       this.prev = null; this.vt = null; this.burst = null; this.pending = null; this.claimed = null; this.lastThrowSpan = null; this.burstCool = -1;
-      this.live = { aG: 1, w: 0, roll: 0, state: 'idle', airMs: 0, burst: false };
+      this.armed = true; this.settleMs = 0; this.ffBlock = false; this.shown = false; this.suppressed = 0;
+      this.live = { aG: 1, w: 0, roll: 0, state: 'idle', airMs: 0, burst: false, armed: true, shown: false, suppressed: 0 };
     }
     _setState(s) { if (s !== this.state) { this.state = s; this.live.state = s; if (this.h.onState) this.h.onState(s); } }
 
@@ -90,9 +91,19 @@
       if (this.state === 'idle' || this.state === 'cooldown') {
         if (this.state === 'cooldown' && s.t >= this.coolUntil) this._setState('idle');
         if (!this.burst && !this.pending) while (this.buf.length > 1 && s.t - this.buf[0].t > 2000) this.buf.shift();
+        this._settleStep(s);
         if (this.state === 'idle') {
-          this.ffRun = s.aG < d.ffEnterG ? this.ffRun + 1 : 0;
-          if (this.ffRun >= d.ffEnterSamples) this._takeoff(this.buf.length - 1);
+          if (s.aG >= d.ffEnterG) this.ffBlock = false;
+          this.ffRun = s.aG < d.ffEnterG && !this.ffBlock ? this.ffRun + 1 : 0;
+          if (this.ffRun >= d.ffEnterSamples) {
+            // v0.6.1: a free-fall dip counts as a takeoff only when a launch push preceded it. Stricter (launchG) after a catch
+            // until the phone has settled in the hand; relaxed (launchArmedG) once settled. Palm wobble / catch rebound / hand
+            // drift dips below 0.75 g without a push are ignored.
+            const tDip = this.buf[this.buf.length - this.ffRun].t;
+            const need = (this.armed ? d.launchArmedG : d.launchG) || 0;
+            if (this._launchBefore(tDip) >= need) this._takeoff(this.buf.length - 1);
+            else { this.ffRun = 0; this.ffBlock = true; this.suppressed++; this.live.suppressed = this.suppressed; if (this.h.onSuppressed) this.h.onSuppressed({ t: s.t, reason: 'no launch push', armed: this.armed }); }
+          }
         }
       } else if (this.state === 'air') {
         this._air(idx, s);
@@ -107,6 +118,22 @@
       }
       if (this.pending && s.t >= this.pending.finalizeAt) this._resolvePending(s);
     }
+
+    // ---------- v0.6.1 re-arm helpers ----------
+    _disarm() { this.armed = false; this.settleMs = 0; this.live.armed = false; }
+    _settleStep(s) {
+      const d = this.cfg.detect;
+      if (this.armed) return;
+      if (Math.abs(s.aG - 1) <= (d.rearmSettleG || 0.15) && s.w <= (d.rearmSettleDps || 80)) this.settleMs += (s.dt || 0) * 1000; else this.settleMs = 0;
+      if (this.settleMs >= (d.rearmSettleMs || 250)) { this.armed = true; this.live.armed = true; }
+    }
+    // peak |a| (g) in the launch window before t
+    _launchBefore(t) {
+      const w = this.cfg.detect.launchWindowMs || 400; let pk = 0;
+      for (let i = this.buf.length - 1; i >= 0; i--) { const q = this.buf[i]; if (q.t < t - w) break; if (q.t <= t && q.aG > pk) pk = q.aG; }
+      return pk;
+    }
+    _showAir() { if (!this.shown) { this.shown = true; this.live.shown = true; if (this.h.onAirShown) this.h.onAirShown({ airMs: this.live.airMs }); } }
 
     // ---------- shared helpers ----------
     _gravityBefore(t0) {
@@ -178,7 +205,7 @@
       while (is > 0 && b[is - 1].t >= this.ffT - d.preRollMs) is--;
       const gv = this._gravityBefore(this.ffT);
       this.preG = gv.preG; this.st = this._newState(gv.up);
-      this.outRun = 0; this.snap = null; this.ffRun = 0;
+      this.outRun = 0; this.snap = null; this.ffRun = 0; this.shown = false; this.live.shown = false;
       for (let i = is + 1; i <= idx; i++) this._integrate(b[i - 1], b[i], this.st);
       this._setState('air');
       this.live.airMs = b[idx].t - this.ffT;
@@ -187,6 +214,8 @@
     _air(idx, s) {
       const d = this.cfg.detect, b = this.buf, prev = b[idx - 1];
       this.live.airMs = s.t - this.ffT;
+      // v0.6.1: confirm the toss before telling the UI: >= airShowMs of uninterrupted free-fall (|a| still below ffExitG)
+      if (!this.shown && s.aG < d.ffExitG && this.live.airMs >= (d.airShowMs || 0)) this._showAir();
       const exiting = s.aG >= d.ffExitG;
       if (exiting && this.outRun === 0) { this.snap = Object.assign(this._copy(this.st), { t: prev.t, idx: idx - 1 }); this.runPeak = 0; this.runW = 0; }
       if (!exiting) { this.outRun = 0; this.snap = null; }
@@ -198,7 +227,7 @@
           return this._land();
         }
       }
-      if (s.t - this.ffT > d.maxAirMs) { this._setState('cooldown'); this.coolUntil = s.t + d.cooldownMs; if (this.h.onHop) this.h.onHop({ reason: 'timeout', airMs: s.t - this.ffT }); }
+      if (s.t - this.ffT > d.maxAirMs) { this._setState('cooldown'); this.coolUntil = s.t + d.cooldownMs; this._disarm(); if (this.h.onHop) this.h.onHop({ reason: 'timeout', airMs: s.t - this.ffT, shown: this.shown }); }
     }
 
     _land() {
@@ -206,10 +235,11 @@
       const airMs = sn.t - this.ffT;
       if (airMs < d.minAirMs) {
         this._setState('cooldown'); this.coolUntil = sn.t + d.cooldownMs;
-        if (this.h.onHop) this.h.onHop({ reason: 'hop', airMs });
+        this._disarm();
+        if (this.h.onHop) this.h.onHop({ reason: 'hop', airMs, shown: this.shown });
         return;
       }
-      this.airMs = airMs; this._setState('post');
+      this.airMs = airMs; this._showAir(); this._setState('post');
     }
 
     _finalize(s) {
@@ -251,7 +281,7 @@
         tStart: this.ffT - 600, tEnd: sn.t + d.postMs,
         samplesCols: ['t_ms(0=freefall start)', 'ax', 'ay', 'az (accelIncludingGravity m/s2)', 'ux', 'uy', 'uz (acceleration m/s2)', 'alpha', 'beta', 'gamma (rotationRate deg/s)', 'orientation[alpha,beta,gamma]'],
         samples };
-      this.coolUntil = s.t + d.cooldownMs; this._setState('cooldown');
+      this.coolUntil = s.t + d.cooldownMs; this._setState('cooldown'); this._disarm();
       if (this.h.onThrow) this.h.onThrow(rec);
     }
 
@@ -259,7 +289,7 @@
     _burstStep(s) {
       const d = this.cfg.detect;
       if (!this.burst) {
-        if (s.w >= d.burstEnterDps && s.t >= this.burstCool) { this.burst = { startT: s.t, lastActiveT: s.t, peakW: s.w, quiet: 0 }; this.live.burst = true; }
+        if (s.w >= d.burstEnterDps && s.t >= this.burstCool) { this.burst = { startT: s.t, lastActiveT: s.t, peakW: s.w, quiet: 0, armed: this.armed && this.state !== 'cooldown' }; this.live.burst = true; }
         return;
       }
       const b = this.burst; b.peakW = Math.max(b.peakW, s.w);
@@ -336,14 +366,17 @@
       const win = this.buf.filter(q => q.t >= b.startT && q.t <= b.endT);
       let best = 0, run = 0; win.forEach(q => { if (q.aG < d.fallbackMinAG) { run++; best = Math.max(best, run); } else run = 0; });
       m.fallbackRun = best;
-      const ok = this._fallbackOk(m);
+      let ok = this._fallbackOk(m);
+      // v0.6.1: a spin in the hand right after a catch (not yet settled) needs a launch push like a free-fall takeoff does
+      let palm = false;
+      if (ok && b.armed === false) { m.launchG = this._launchBefore(b.startT + 150); if (m.launchG < (this.cfg.detect.launchG || 0)) { ok = false; palm = true; } }
       const result = SG.classify(m, this.cfg);
       if (m.clipped) result.note = (result.note ? result.note + '; ' : '') + 'gyro clipped (' + m.clipped + ' samples) - spin may be under-counted';
       const rec = { id: Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36), when: new Date().toISOString(),
         kind: ok ? 'throw' : 'burst', detected: ok ? 'burst-fallback' : 'none', measure: m, airMeasure: null, burst: m, result,
-        reason: ok ? 'free-fall was marginal (min |a| ' + (m.minAG).toFixed(2) + ' g); toss found from the rotation burst' : this.explain(m),
+        palm, reason: palm ? 'hand movement right after a catch (no launch push: peak ' + m.launchG.toFixed(2) + ' g)' : ok ? 'free-fall was marginal (min |a| ' + (m.minAG).toFixed(2) + ' g); toss found from the rotation burst' : this.explain(m),
         landedAtMs: null, tStart: b.startT - 600, tEnd: b.endT + d.postMs, samples: [] };
-      if (ok) { this.lastThrowSpan = { t0: b.startT, t1: b.endT }; if (this.h.onThrow) this.h.onThrow(rec); }
+      if (ok) { this.lastThrowSpan = { t0: b.startT, t1: b.endT }; this._disarm(); if (this.h.onThrow) this.h.onThrow(rec); }
       else if (this.h.onBurst) this.h.onBurst(rec);
     }
   }
