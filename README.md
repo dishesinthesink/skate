@@ -155,3 +155,14 @@ summaries but only 110 raw rows (the 60 s rolling buffer, trimmed to +-1 s aroun
   `intendedMarkers`, `events`. `previousSession` is gone (the session store replaces it).
 - app.js no longer writes the raw samples of the last 25 throws to localStorage on every throw (a blocking write that bunched sensor events).
 - Tests: `node test/summary-v04-popshoveit.js`, `node test/session.js` (rapid-fire duplicate regression, 60-throw capture, size, split, restore).
+
+## v0.6 - Trick Guide (game side)
+Open it from the **TRICK GUIDE** button on the main screen (or the "Trick Guide" button in the Lab header). Deep link: `?guide=kickflip` (opens that trick), `?guide=kickflip&t=0.9` (freezes the animation at 0.9 s - used for screenshots).
+
+- **One data table** in `src/guide.js` (`SG.guide.tricks`): id, display name, classifier name, `flip` (whole 360 rolls, + = kickflip) and `shove` (180-degree units, + = backside), group, one-line blurb. No degrees are typed in the table.
+- `rotationFor(trick, cfg)` turns that into raw sensor degrees exactly like `synth.specForTrick`: `flipDeg = flip*360*cfg.flipSign*stance`, `yawDeg = shove*180*cfg.yawBacksideSign*stance`. Goofy stance or flipped signs mirror the animation automatically.
+- Difficulty comes from the classifier's own rule points (`cfg.rules[].pts`); thresholds shown in the how-to ("counts from 223 degrees", "150 ms air", ">300 deg/s") come from `cfg.quant` / `cfg.detect` (`G.expects(cfg)`). Direction wording ("RIGHT edge dips first", "clockwise from above") is derived from the signs (`G.describe`).
+- Animation: CSS 3D phone (6 faces: screen with orange TOP mark, back with camera bump, orange top / blue right edges) + a 2D canvas overlay for the rotation rings/arrows; same camera maths for both. HOLD -> TOSS -> ROTATE -> CATCH, loops. Orange ring = flip (beta, long axis), blue ring = spin (gamma, screen axis); live degree counters + targets. Drag to orbit, double-tap to reset, Play/Pause, Slow-mo (0.25x), Replay, prev/next trick.
+- Sign check: the animation's directions were verified against rotationRate vs orientation-derived rates on the v0.3 upload (correlation 0.94 beta, 0.93 alpha): right-hand rule - +beta = RIGHT edge dips first, -gamma (backside, regular) = clockwise seen from above with the screen up.
+- Tests (`node test/guide.js`, 41 checks): table contents, signs, every trick classifies as itself from the animation totals (regular, goofy, mirrored signs), the real engine detects each one at the guide air time, and the animation's pose path differentiated into body gyro rates (+ free-fall accel) is detected as the intended trick by the engine. Also threshold-from-config and DOM-wiring checks.
+- Air time in the animation is a coaching value (`G.AIR`), not measured. No service worker / offline cache exists in this app; assets are versioned with `?v=0.6`.

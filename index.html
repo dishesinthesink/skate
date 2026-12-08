@@ -3,23 +3,23 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>SkatePhone Toss v0.5</title>
+<title>SkatePhone Toss v0.6</title>
 <meta name="theme-color" content="#1565d8">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Toss Skate">
-<link rel="manifest" href="manifest.webmanifest?v=0.5">
+<link rel="manifest" href="manifest.webmanifest?v=0.6">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="style.css?v=0.5">
+<link rel="stylesheet" href="style.css?v=0.6">
 </head>
 <body>
 <main id="screen" class="screen idle">
   <header>
     <div class="stat"><span id="score">0</span><small>score</small></div>
     <div class="stat"><span id="streak">0</span><small>streak</small></div>
-    <div id="ver" class="ver">v0.5</div>
+    <div id="ver" class="ver">v0.6</div>
     <button id="gear" aria-label="debug">&#9881;</button>
   </header>
 
@@ -31,6 +31,7 @@
 
   <section class="bottom">
     <div id="msg" class="msg"></div>
+    <button id="guideBtn" class="guidebtn">TRICK GUIDE <small>pick a trick &middot; see the 3D toss &amp; rotation</small></button>
     <button id="labBtn" class="labbtn">KICKFLIP LAB <small>calibrate &amp; debug your kickflip</small></button>
     <button id="start" class="start">START</button>
     <ul id="history" class="history"></ul>
@@ -69,7 +70,7 @@
 </main>
 
 <section id="lab" class="lab" hidden>
-  <div class="labhead"><button id="labBack">&larr; Game</button><div class="labtitle">KICKFLIP LAB <span id="labVer" class="ver"></span></div></div>
+  <div class="labhead"><button id="labBack">&larr; Game</button><div class="labtitle">KICKFLIP LAB <span id="labVer" class="ver"></span></div><button id="labGuide" class="labguide">Trick Guide</button></div>
   <div id="labMsg" class="labmsg">Tap START, allow motion access, then toss the phone like a kickflip.</div>
   <button id="labStart" class="start">START</button>
 
@@ -103,16 +104,44 @@
     <div class="row"><button id="copyData">Copy data as text</button><button id="sendAll">Send data (share file)</button><button id="sendTrim">Share trimmed</button></div>
     <div id="sendOut" class="mono">Every detected throw / spin keeps its raw motion (0.5 s before take-off to 0.8 s after the catch) for the whole session, saved on this phone. Upload sends all of it.</div>
   </div>
-  <div class="foot">Kickflip Lab v0.5</div>
+  <div class="foot">Kickflip Lab v0.6</div>
 </section>
-<script src="src/config.js?v=0.5"></script>
-<script src="src/classifier.js?v=0.5"></script>
-<script src="src/engine.js?v=0.5"></script>
-<script src="src/synth.js?v=0.5"></script>
-<script src="src/recorder.js?v=0.5"></script>
-<script src="src/session.js?v=0.5"></script>
-<script src="src/persist.js?v=0.5"></script>
-<script src="app.js?v=0.5"></script>
-<script src="lab.js?v=0.5"></script>
+
+<section id="guide" class="guide" hidden>
+  <div class="labhead"><button id="guideBackBtn">&larr; Game</button><div class="labtitle">TRICK GUIDE</div></div>
+  <div id="guideList" class="guidegrid"></div>
+  <div id="guideDetail" hidden>
+    <div class="gtop"><button id="gPrev" aria-label="previous trick">&lsaquo;</button><div class="gtitle"><div id="gName" class="gname"></div><div id="gDiff" class="gdiff"></div></div><button id="gNext" aria-label="next trick">&rsaquo;</button></div>
+    <div id="gBlurb" class="gblurb"></div>
+    <div id="gStage" class="gstage">
+      <div id="gWorld" class="gworld">
+        <div class="gfloor"></div><div id="gShadow" class="gshadow"></div>
+        <div id="gPhone" class="gphone"></div>
+      </div>
+      <canvas id="gCanvas" class="gcanvas"></canvas>
+      <div id="gPhase" class="gphase">HOLD</div>
+      <div class="gcounts">
+        <div id="gFlipBox" class="gc flip"><small>FLIP &beta; long axis</small><b id="gFlipVal">0&deg;</b><small id="gFlipTgt"></small></div>
+        <div id="gYawBox" class="gc spin"><small>SPIN &gamma; screen axis</small><b id="gYawVal">0&deg;</b><small id="gYawTgt"></small></div>
+      </div>
+      <div class="gprog"><i id="gBar"></i></div>
+    </div>
+    <div class="gctl"><button id="gPlay" class="big">Pause</button><button id="gSlow">Slow-mo</button><button id="gReplay">Replay</button></div>
+    <div class="ghint">Drag the 3D view to orbit &middot; double-tap to reset the view &middot; arrows: <b class="ca">orange = flip (long axis)</b>, <b class="cb">blue = spin (screen axis)</b></div>
+    <div id="gHow" class="card ghow"></div>
+  </div>
+</section>
+
+<script src="src/config.js?v=0.6"></script>
+<script src="src/classifier.js?v=0.6"></script>
+<script src="src/engine.js?v=0.6"></script>
+<script src="src/guide.js?v=0.6"></script>
+<script src="src/synth.js?v=0.6"></script>
+<script src="src/recorder.js?v=0.6"></script>
+<script src="src/session.js?v=0.6"></script>
+<script src="src/persist.js?v=0.6"></script>
+<script src="app.js?v=0.6"></script>
+<script src="lab.js?v=0.6"></script>
+<script src="guide-ui.js?v=0.6"></script>
 </body>
 </html>
