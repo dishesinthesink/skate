@@ -48,7 +48,7 @@ console.log('== bail / hop / saturation / sign conventions ==');
   check('half flip (180 roll) => BAILED', throws.length === 1 && throws[0].result.name === 'BAILED', throws[0] && `tilt=${throws[0].measure.tiltDeg && throws[0].measure.tiltDeg.toFixed(0)} sub="${throws[0].result.sub}"`);
 }
 { // tiny hop ignored
-  const cfg = clone(cfgBase); const { throws, hops } = run(synth.specForTrick(0, 0, cfg, { airMs: 150 }), cfg);
+  const cfg = clone(cfgBase); const { throws, hops } = run(synth.specForTrick(0, 0, cfg, { airMs: 100 }), cfg);
   check('150 ms hop ignored', throws.length === 0 && hops.length === 1 && hops[0].reason === 'hop');
 }
 { // under-rotated single flip (0.8x)
@@ -74,5 +74,68 @@ console.log('== bail / hop / saturation / sign conventions ==');
   check('two consecutive throws => [Kickflip, Pop Shove-It]', JSON.stringify(out) === JSON.stringify(['Kickflip', 'Pop Shove-It']), JSON.stringify(out));
 }
 
+console.log('== v0.2: fallback, reasons, dt handling, learning ==');
+function runAll(spec, cfg) {
+  const throws = [], bursts = [], hops = [];
+  const e = new Engine(cfg, { onThrow: r => throws.push(r), onBurst: r => bursts.push(r), onHop: h => hops.push(h) });
+  for (const s of synth.makeStream(spec)) e.push(s);
+  return { throws, bursts, hops };
+}
+{ // marginal free-fall (|a| never below 0.75 g in the air) -> rotation-burst fallback still finds the kickflip
+  const cfg = clone(cfgBase); const o = runAll(synth.specForTrick(1, 0, cfg, { airG: 0.85, seed: 5 }), cfg);
+  const t = o.throws[0];
+  check('marginal free-fall (|a|~0.85g): fallback detects Kickflip', o.throws.length === 1 && t.detected === 'burst-fallback' && t.result.name === 'Kickflip', t ? `-> ${t.result.name} via ${t.detected} flip=${t.measure.flipDeg.toFixed(0)} minA=${t.measure.minAG.toFixed(2)}` : `throws=${o.throws.length} bursts=${o.bursts.length}`);
+}
+{ // spin in the hand with |a| ~ 1 g the whole time: not a toss, must explain why
+  const cfg = clone(cfgBase); const o = runAll(synth.specForTrick(1, 0, cfg, { airG: 1.05, seed: 6 }), cfg);
+  const b = o.bursts[0];
+  check('spin with |a|>=1g => "spin seen, toss not detected" + reason', o.throws.length === 0 && o.bursts.length === 1 && /never dropped below/.test(b.reason), b && b.reason);
+}
+{ // air too short: burst seen, free-fall rejected as a hop, reason says air too short
+  const cfg = clone(cfgBase); const o = runAll(synth.specForTrick(1, 0, cfg, { airMs: 130, flip: 110 * cfg.flipSign, clip: 2500, seed: 7 }), cfg);
+  const b = o.bursts[0];
+  check('130 ms air => not a toss, reason mentions air too short', o.throws.length === 0 && o.hops.length === 1 && b && /air too short/.test(b.reason), b ? b.reason : `bursts=${o.bursts.length} hops=${o.hops.length}`);
+}
+{ // a spurious |a| bump mid-air fires an early "landing"; the rotation burst restores the full flip
+  const cfg = clone(cfgBase); const o = runAll(synth.specForTrick(1, 0, cfg, { glitchFrac: 0.45, airMs: 800, seed: 8 }), cfg);
+  const t = o.throws[0];
+  check('early false landing: burst merge still yields Kickflip', o.throws.length === 1 && t.result.name === 'Kickflip', t ? `-> ${t.result.name} air-window flip=${t.airMeasure.flipDeg.toFixed(0)} used=${t.measure.flipDeg.toFixed(0)} (${t.measure.source})` : `throws=${o.throws.length}`);
+}
+{ // bunched event delivery: timestamps jittered +-10 ms but event.interval says 16.7 ms
+  const cfg = clone(cfgBase); let errAuto = 0, errTs = 0, n = 0;
+  for (let seed = 1; seed <= 6; seed++) {
+    for (const mode of ['auto', 'timestamp']) {
+      const c = clone(cfgBase); c.detect.dtMode = mode;
+      const o = runAll(synth.specForTrick(1, 0, c, { interval: true, deliveryJitter: 10, seed }), c);
+      const e = o.throws[0] ? Math.abs(Math.abs(o.throws[0].measure.flipDeg) - 360) : 360;
+      if (mode === 'auto') errAuto += e; else errTs += e;
+    }
+    n++;
+  }
+  errAuto /= n; errTs /= n;
+  check('jittery timestamps: dtMode auto error <= timestamp error and < 25 deg', errAuto <= errTs + 0.5 && errAuto < 25, `mean |err| auto=${errAuto.toFixed(1)} deg, timestamp=${errTs.toFixed(1)} deg`);
+}
+{ // learning from 5 kickflips, both rotation senses, goofy
+  const mk = (sgn, extra) => { const cfg = clone(cfgBase); const o = runAll(synth.specForTrick(1, 0, cfg, Object.assign({ flip: 360 * sgn, seed: 21 + Math.floor(Math.random() * 100) }, extra || {})), cfg);
+    const m = o.throws[0].measure; return { flipDeg: m.flipDeg, airMs: m.airMs, airP80G: m.airP80G, minAG: m.minAG, peakGamma: m.peakGamma }; };
+  const items = [mk(+1), mk(+1, { scale: 0.9 }), mk(+1, { airMs: 450 }), mk(+1, { scale: 1.05 }), mk(+1, { airMs: 700 })];
+  const L = SG.learnFromThrows(items, 'regular');
+  check('learn: positive roll => flipSign +1 (regular)', L.flipSign === 1 && L.n === 5, JSON.stringify(L));
+  const Lg = SG.learnFromThrows(items, 'goofy'); check('learn: goofy flips the stored sign', Lg.flipSign === -1);
+  const neg = [mk(-1), mk(-1), mk(-1), mk(-1, { scale: 0.9 }), mk(-1)];
+  check('learn: negative roll => flipSign -1', SG.learnFromThrows(neg, 'regular').flipSign === -1);
+  check('learn: thresholds sane', L.ffEnterG >= 0.65 && L.ffEnterG <= 0.95 && L.minAirMs >= 100 && L.minAirMs <= 200 && L.flipMin >= 0.35 && L.flipMin <= 0.62 && L.burstEnterDps >= 150, `ffEnterG=${L.ffEnterG} ffExitG=${L.ffExitG} minAirMs=${L.minAirMs} flipMin=${L.flipMin} burstEnterDps=${L.burstEnterDps}`);
+  check('learn: too few usable throws => error', !!SG.learnFromThrows([mk(1), { flipDeg: 20, airMs: 300 }, { flipDeg: 10 }], 'regular').error);
+  const cfg = clone(cfgBase); SG.applyLearned(cfg, L); check('applyLearned updates cfg', cfg.detect.ffEnterG === L.ffEnterG && cfg.quant.flipMin === L.flipMin && cfg.flipSign === L.flipSign);
+}
+
+{ // rolling recorder keeps only ~60 s and can trim to events
+  const Rec = require('../src/recorder.js'); const r = new Rec(60000);
+  for (let i = 0; i < 6000; i++) r.motion(i * 16.7, 0.0167, [0, 0, -9.8], null, [0, 0, 0]);   // 100 s @ 60 Hz
+  const span = r.m[r.m.length - 1][0] - r.m[0][0];
+  check('recorder keeps last 60 s only', span <= 60000 && span > 59000 && r.m.length < 3700, 'rows=' + r.m.length + ' span=' + (span / 1000).toFixed(1) + 's');
+  const t1 = r.m[r.m.length - 1][0] - 20000; r.event({ tStart: t1 - 500, tEnd: t1 + 500, kind: 'throw' });
+  const tr = r.snapshot(true, 1000); check('recorder trim keeps event +-1 s', tr.motion.length > 170 && tr.motion.length < 190, 'rows=' + tr.motion.length);
+}
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

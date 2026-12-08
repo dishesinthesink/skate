@@ -3,8 +3,13 @@
   const LS = 'skatephone.v1';
   const DEF = SG.DEFAULT_CONFIG;
   const cfg = JSON.parse(JSON.stringify(DEF));
+  const hooks = { throw: [], burst: [], hop: [] };
+  const recorder = new SG.Recorder(60000);
+  let learned = null;
+  try { learned = JSON.parse(localStorage.getItem(SG.CAL_KEY)); } catch (e) { learned = null; }
+  if (learned && !learned.error) { SG.applyLearned(cfg, learned); if (learned.stance) cfg.stance = learned.stance; }
   const store = (() => { try { return JSON.parse(localStorage.getItem(LS)) || {}; } catch (e) { return {}; } })();
-  ['stance', 'flipSign', 'yawBacksideSign'].forEach(k => { if (store[k] != null) cfg[k] = store[k]; });
+  ['stance', 'flipSign', 'yawBacksideSign'].forEach(k => { if (store[k] != null && !(learned && k !== 'yawBacksideSign')) cfg[k] = store[k]; });
   let throws = store.throws || [], score = store.score || 0, streak = 0, best = store.best || 0;
   let pendingCal = null, lastRec = null, evCount = 0, evRate = 0, running = false, wake = null;
 
@@ -15,8 +20,9 @@
   // ---------- engine ----------
   const handlers = {
     onState(s) { setScreen(s); },
-    onHop(h) { msg(h.reason === 'hop' ? 'Tiny hop ignored (' + Math.round(h.airMs) + ' ms in the air). Toss it higher.' : 'Air time too long - cancelled.'); setScreen('idle'); },
-    onThrow(rec) { handleThrow(rec); }
+    onHop(h) { msg(h.reason === 'hop' ? 'Tiny hop ignored (' + Math.round(h.airMs) + ' ms in the air). Toss it higher.' : 'Air time too long - cancelled.'); setScreen('idle'); hooks.hop.forEach(f => f(h)); },
+    onThrow(rec) { handleThrow(rec); hooks.throw.forEach(f => f(rec)); },
+    onBurst(rec) { msg('Spin seen but no toss: ' + rec.reason); hooks.burst.forEach(f => f(rec)); }
   };
   const engine = new SG.Engine(cfg, handlers);
 
@@ -77,9 +83,15 @@
     if (!a || !r || a.x == null || r.alpha == null) return;
     evCount++;
     const t = isFinite(e.timeStamp) && e.timeStamp > 0 ? e.timeStamp : performance.now();
-    engine.push({ t, a: [a.x, a.y, a.z], u: u && u.x != null ? [u.x, u.y, u.z] : null, r: [r.alpha, r.beta, r.gamma] });
+    const uu = u && u.x != null ? [u.x, u.y, u.z] : null;
+    recorder.motion(t, e.interval, [a.x, a.y, a.z], uu, [r.alpha, r.beta, r.gamma]);
+    engine.push({ t, iv: e.interval, a: [a.x, a.y, a.z], u: uu, r: [r.alpha, r.beta, r.gamma] });
   }
-  function onOri(e) { engine.setOrientation([e.alpha || 0, e.beta || 0, e.gamma || 0]); }
+  function onOri(e) {
+    engine.setOrientation([e.alpha || 0, e.beta || 0, e.gamma || 0]);
+    const t = isFinite(e.timeStamp) && e.timeStamp > 0 ? e.timeStamp : performance.now();
+    recorder.orientation(t, e.alpha, e.beta, e.gamma, e.absolute);
+  }
 
   async function start() {
     msg('');
@@ -91,19 +103,21 @@
       if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') reqs.push(DeviceOrientationEvent.requestPermission());
       const res = await Promise.all(reqs.map(p => p.catch(err => 'error:' + err.message)));
       if (res.some(x => x !== 'granted')) {
+        document.dispatchEvent(new CustomEvent('sg-start-failed', { detail: 'denied' }));
         msg('Motion access ' + (res.indexOf('denied') >= 0 ? 'denied. Quit Safari fully / reload, tap Start and choose Allow (or Settings > Safari > Motion & Orientation Access).' : 'failed: ' + res.join(', ')));
         return;
       }
     } catch (err) { msg('Permission error: ' + err.message); return; }
     window.addEventListener('devicemotion', onMotion);
     window.addEventListener('deviceorientation', onOri);
-    running = true; $('start').hidden = true; $('trick').textContent = 'READY'; $('sub').textContent = 'lay it flat in your palm, screen up, nose (top) forward - then toss'; fit();
+    running = true; $('start').hidden = true; $('labBtn').hidden = false; document.dispatchEvent(new Event('sg-started')); $('trick').textContent = 'READY'; $('sub').textContent = 'lay it flat in your palm, screen up, nose (top) forward - then toss'; fit();
     msg('Toss it ~30+ cm and catch it screen-up. Keep a bed or sofa below!');
     try { if (navigator.wakeLock) navigator.wakeLock.request('screen').then(w => { wake = w; }).catch(() => {}); } catch (e) { /* ignore */ }
     setTimeout(() => { if (evCount === 0) { $('start').hidden = false; $('start').textContent = 'RETRY'; msg('No motion data arriving. On a desktop use Debug > Simulate. On iPhone: Settings > Safari > Motion & Orientation Access, then reload.'); } }, 2000);
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden && running && navigator.wakeLock) navigator.wakeLock.request('screen').then(w => { wake = w; }).catch(() => {}); });
   $('start').addEventListener('click', start);
+  $('ver').textContent = 'v' + SG.VERSION;
 
   // ---------- debug panel ----------
   $('gear').addEventListener('click', () => { const d = $('debug'); d.hidden = !d.hidden; if (!d.hidden) { updateDebugLast(); if (lastRec) drawPlot(lastRec); } });
@@ -166,5 +180,12 @@
   });
 
   syncInv(); populateCount(); fit(); $('score').textContent = score;
-  window.__SG = { cfg, engine };
+  function resetCfg() {
+    cfg.detect = JSON.parse(JSON.stringify(DEF.detect)); cfg.quant = JSON.parse(JSON.stringify(DEF.quant));
+    cfg.flipSign = DEF.flipSign; cfg.yawBacksideSign = DEF.yawBacksideSign; cfg.stance = 'regular'; learned = null;
+    try { localStorage.removeItem(SG.CAL_KEY); } catch (e) { /* ignore */ }
+    syncInv(); save();
+  }
+  window.SGApp = { cfg, engine, hooks, recorder, start, resetCfg, save, msg, isRunning: () => running, evHz: () => recorder.hz(), getLearned: () => learned, setLearned: L => { learned = L; try { localStorage.setItem(SG.CAL_KEY, JSON.stringify(L)); } catch (e) { /* ignore */ } } };
+  window.__SG = window.SGApp;
 })();

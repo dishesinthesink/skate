@@ -3,22 +3,23 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>SkatePhone Toss</title>
+<title>SkatePhone Toss v0.2</title>
 <meta name="theme-color" content="#1565d8">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Toss Skate">
-<link rel="manifest" href="manifest.webmanifest">
+<link rel="manifest" href="manifest.webmanifest?v=0.2">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=0.2">
 </head>
 <body>
 <main id="screen" class="screen idle">
   <header>
     <div class="stat"><span id="score">0</span><small>score</small></div>
     <div class="stat"><span id="streak">0</span><small>streak</small></div>
+    <div id="ver" class="ver">v0.2</div>
     <button id="gear" aria-label="debug">&#9881;</button>
   </header>
 
@@ -30,6 +31,7 @@
 
   <section class="bottom">
     <div id="msg" class="msg"></div>
+    <button id="labBtn" class="labbtn">KICKFLIP LAB <small>calibrate &amp; debug your kickflip</small></button>
     <button id="start" class="start">START</button>
     <ul id="history" class="history"></ul>
   </section>
@@ -69,10 +71,41 @@
     </details>
   </aside>
 </main>
-<script src="src/config.js"></script>
-<script src="src/classifier.js"></script>
-<script src="src/engine.js"></script>
-<script src="src/synth.js"></script>
-<script src="app.js"></script>
+
+<section id="lab" class="lab" hidden>
+  <div class="labhead"><button id="labBack">&larr; Game</button><div class="labtitle">KICKFLIP LAB <span id="labVer" class="ver"></span></div></div>
+  <div id="labMsg" class="labmsg">Tap START, allow motion access, then toss the phone like a kickflip.</div>
+  <button id="labStart" class="start">START</button>
+
+  <div class="card">
+    <div class="meter"><label>|a| <b id="mA">-</b> g</label><div class="bar"><i id="barA"></i><u id="thrA"></u><u id="thrB" class="b"></u></div><small>white = now. Free-fall should dip toward 0. Markers: enter / exit thresholds</small></div>
+    <div class="meter"><label>roll rate (&gamma;) <b id="mR">-</b> &deg;/s</label><div class="bar mid"><i id="barR"></i></div><small id="liveState"></small></div>
+  </div>
+
+  <div id="verdict" class="card verdict"><div class="vt">No toss yet</div><div class="vl">Hold the phone flat, screen up, top edge forward. Toss it up ~30 cm, flick it round its long axis, catch it. Do it over a bed.</div></div>
+
+  <div class="card">
+    <div class="h">Guided kickflip calibration</div>
+    <div class="row"><label>Your stance <select id="labStance"><option>regular</option><option>goofy</option></select></label></div>
+    <div class="row"><button id="calStart" class="big">Throw 5 kickflips</button><button id="calUndo">Discard last</button></div>
+    <div id="calProg" class="dots"></div>
+    <div id="calOut" class="mono"></div>
+    <div class="row"><button id="calReset">Reset all learned values</button></div>
+  </div>
+
+  <div class="card">
+    <div class="h">Send data to Skate</div>
+    <div class="row"><button id="sendAll" class="big">Send data</button><button id="sendTrim">Send trimmed (tosses &plusmn;1 s)</button><button id="clearBuf">Clear buffer</button></div>
+    <div id="sendOut" class="mono">Buffer: last 60 s of raw motion + orientation is always recording while the page is open.</div>
+  </div>
+  <div class="foot">Kickflip Lab v0.2</div>
+</section>
+<script src="src/config.js?v=0.2"></script>
+<script src="src/classifier.js?v=0.2"></script>
+<script src="src/engine.js?v=0.2"></script>
+<script src="src/synth.js?v=0.2"></script>
+<script src="src/recorder.js?v=0.2"></script>
+<script src="app.js?v=0.2"></script>
+<script src="lab.js?v=0.2"></script>
 </body>
 </html>

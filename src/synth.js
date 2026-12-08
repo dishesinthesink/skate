@@ -19,7 +19,7 @@
    *         noise, dropRate, clip, hz, seed, r (sensor offset metres for centripetal accel), finalFlip (extra roll residual) } */
   function makeStream(spec) {
     const o = Object.assign({ yaw: 0, flip: 0, pitch: 0, airMs: 600, tilt: { pitch: 0, roll: 0 }, scale: 1, gravSign: -1,
-      noise: 1, dropRate: 0, clip: 2000, hz: 60, seed: 1, r: 0.012, lead: 700, tail: 600 }, spec);
+      noise: 1, dropRate: 0, clip: 2000, hz: 60, seed: 1, r: 0.012, lead: 700, tail: 600, airG: 0, glitchFrac: 0, interval: false, deliveryJitter: 0 }, spec);
     const rnd = mulberry32(o.seed);
     const gauss = () => Math.sqrt(-2 * Math.log(rnd() + 1e-9)) * Math.cos(2 * Math.PI * rnd());
     const th0 = o.tilt.pitch * D2R, ph0 = o.tilt.roll * D2R;
@@ -36,7 +36,7 @@
     const out = []; const dt = 1000 / o.hz; let t = 0;
     const end = T1 + o.tail;
     while (t < end) {
-      const tj = t + (rnd() - 0.5) * 3;
+      const tj = o.deliveryJitter ? t : t + (rnd() - 0.5) * 3;
       if (rnd() >= o.dropRate) {
         let a, w = [0, 0, 0];
         const up = upB(Math.min(Math.max(tj, 0), end));
@@ -46,13 +46,16 @@
         else if (tj <= T1) {
           if (tj >= T0 && tj <= T1) w = omega(tj);
           const wm = Math.hypot(...w), c = o.r * wm * wm;        // centripetal leak from sensor offset
-          a = [c * 0.6, c * 0.1, c * 0.8];
+          a = [c * 0.6 + o.airG * G * 0.55, c * 0.1, c * 0.8 + o.airG * G * 0.8];
+          if (o.glitchFrac && tj >= T0 + o.airMs * o.glitchFrac && tj < T0 + o.airMs * o.glitchFrac + 3.5 * dt) a = [0, 0, 2.2 * G]; // spurious bump (hand jerk) mid-air
         } else if (tj < T1 + 2 * dt + 3) { a = rest(3.2); }      // catch impact
         else if (tj < T1 + 5 * dt) a = rest(1.4);
         else a = rest(1);
         const rate = [w[2] / D2R, w[0] / D2R, w[1] / D2R];       // alpha(z), beta(x), gamma(y) in deg/s
         const rr = rate.map(v => Math.max(-o.clip, Math.min(o.clip, v + gauss() * 0.4 * o.noise)));
-        out.push({ t: +(tj).toFixed(2) + 5000, a: a.map(v => v + gauss() * 0.08 * o.noise), u: null, r: rr });
+        let tr = +(tj).toFixed(2) + 5000;
+        if (o.deliveryJitter) { tr = +(t + 5000 + (rnd() - 0.5) * 2 * o.deliveryJitter).toFixed(2); if (out.length && tr <= out[out.length - 1].t) tr = out[out.length - 1].t + 0.5; }
+        out.push({ t: tr, iv: o.interval ? 1 / o.hz : undefined, a: a.map(v => v + gauss() * 0.08 * o.noise), u: null, r: rr });
       }
       t += dt;
     }

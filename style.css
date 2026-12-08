@@ -34,3 +34,34 @@ header{display:flex;align-items:flex-end;gap:22px;padding:10px 4px 0}
 .debug canvas{width:100%;height:100px;background:#071a55;border-radius:8px}
 .debug .note{opacity:.75;font-size:12px;margin:4px 0}
 .debug #last,.debug #live{font-family:ui-monospace,Menlo,monospace;font-size:12px;white-space:pre-wrap}
+/* ---- v0.2 lab ---- */
+.ver{font-size:12px;font-weight:800;opacity:.75;align-self:flex-start;margin-top:6px;letter-spacing:.06em}
+.labbtn{display:block;width:100%;padding:18px 12px;margin-bottom:10px;border:0;border-radius:18px;font-size:26px;font-weight:900;letter-spacing:.06em;color:#fff;background:#ff7a1a;box-shadow:0 6px 0 rgba(120,40,0,.55);text-transform:uppercase}
+.labbtn small{display:block;font-size:12px;font-weight:700;letter-spacing:.04em;opacity:.9;text-transform:none;margin-top:3px}
+.lab{position:fixed;inset:0;z-index:10;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:calc(env(safe-area-inset-top) + 10px) 14px calc(env(safe-area-inset-bottom) + 30px);background:#0d3fae;color:#fff;font-size:15px}
+.lab[hidden]{display:none}
+.labhead{display:flex;align-items:center;gap:12px;margin-bottom:8px}
+.labhead button{background:rgba(0,0,0,.3);border:0;color:#fff;border-radius:10px;padding:9px 12px;font-size:15px}
+.labtitle{font-weight:900;font-size:22px;letter-spacing:.04em}
+.labmsg{background:rgba(0,0,0,.25);border-radius:12px;padding:10px 12px;margin:6px 0 10px;line-height:1.35}
+.card{background:rgba(255,255,255,.1);border-radius:16px;padding:12px;margin:10px 0}
+.card .h{font-weight:900;text-transform:uppercase;letter-spacing:.06em;font-size:13px;opacity:.85;margin-bottom:6px}
+.meter{margin:6px 0 12px} .meter label{display:block;font-weight:800;font-size:17px;margin-bottom:4px} .meter b{font-family:ui-monospace,Menlo,monospace}
+.meter small{display:block;opacity:.7;font-size:11px;margin-top:3px}
+.bar{position:relative;height:22px;background:rgba(0,0,0,.35);border-radius:11px;overflow:hidden}
+.bar i{position:absolute;left:0;top:0;bottom:0;background:#fff;width:0;border-radius:11px}
+.bar.mid i{background:#ffd24a}
+.bar u{position:absolute;top:0;bottom:0;width:3px;background:#5fff9a;text-decoration:none}
+.bar u.b{background:#ff6b9a}
+.verdict .vt{font-weight:900;font-size:21px;line-height:1.1}
+.verdict .vbig{font-weight:900;font-size:38px;text-transform:uppercase;margin:4px 0 8px;line-height:1}
+.verdict.ok{background:rgba(40,170,90,.35)} .verdict.no{background:rgba(190,60,40,.45)}
+.vr{display:flex;gap:10px;justify-content:space-between;padding:5px 0;border-top:1px solid rgba(255,255,255,.12);font-size:14px}
+.vr span{opacity:.75;flex:0 0 38%} .vr b{flex:1;text-align:right;font-weight:700;overflow-wrap:anywhere}
+.lab .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
+.lab button,.lab select{font-size:15px;padding:10px 12px;border-radius:10px;border:0;background:#2b63d8;color:#fff}
+.lab button.big{background:#ff7a1a;font-weight:900;font-size:18px;padding:13px 16px}
+.dots{display:flex;gap:8px;margin:8px 0}.dots span{flex:1;text-align:center;padding:9px 0;border-radius:10px;background:rgba(0,0,0,.3);font-weight:800;opacity:.7}.dots span.on{background:#28a35a;opacity:1}
+.lab .mono{font-family:ui-monospace,Menlo,monospace;font-size:12px;white-space:pre-wrap;line-height:1.4;margin-top:6px}
+.lab .start{margin:8px 0}
+.foot{text-align:center;opacity:.6;font-size:12px;margin-top:18px}

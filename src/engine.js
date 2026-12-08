@@ -1,17 +1,20 @@
-/* Throw detection + rotation integration.
+/* Throw detection + rotation integration (v0.2).
  *
- * Why not just integrate alpha/beta/gamma separately?  A varial kickflip rolls the board about ITS OWN long axis while
- * it shoves about the WORLD vertical axis.  In body axes the shove rate leaks into body-X/Z as the board rolls
- * (omega_z_body = w_world * cos(roll)), so per-axis sums cancel (a 360 roll + 180 shove integrates to ~0 yaw!).
- * Instead we integrate Euler angles of an intrinsic Z(yaw) X(pitch) Y(roll) sequence where yaw is about the world
- * vertical and roll is about the board's long axis, seeded from the pre-toss gravity direction:
- *     R(body->world) = Rz(psi) Rx(theta) Ry(phi)
+ * Two independent detectors run on every sample:
+ *   A) free-fall state machine (|a| drops => takeoff, |a| rises / rotation stops => catch)
+ *   B) rotation-burst detector (|rate| > burstEnterDps ... quiet again), which does not depend on |a| at all.
+ * A burst with no matching free-fall throw is reported as "spin seen but toss not detected" (with a reason) or, if
+ * it looks toss-like (|a| dipped, enough rotation), promoted to a throw via the fallback.
+ *
+ * Rotation is integrated as Euler angles of R = Rz(psi) Rx(theta) Ry(phi)  (yaw about WORLD vertical, roll about the
+ * board's long axis) seeded from the pre-toss gravity direction, because per-axis sums of alpha/beta/gamma cancel for
+ * combined tricks.  Body rates: wx=beta, wy=gamma, wz=alpha (deg/s).
  *     psi'   = (cos(phi) wz - sin(phi) wx) / cos(theta)
  *     theta' = cos(phi) wx + sin(phi) wz
  *     phi'   = wy - sin(theta) psi'
- * with body rates wx=beta, wy=gamma, wz=alpha (deg/s -> rad/s). Naive per-axis sums are kept for debug.
  *
- * Input sample: { t: ms, a:[x,y,z] accelerationIncludingGravity (m/s^2), u:[x,y,z]|null, r:[alpha,beta,gamma] deg/s }
+ * Input sample: { t: ms (event.timeStamp), iv: event.interval (s or ms) | undefined,
+ *                 a:[x,y,z] accelerationIncludingGravity m/s^2, u:[x,y,z]|null, r:[alpha,beta,gamma] deg/s }
  */
 (function (g) {
   const SG = g.SG || (g.SG = {});
@@ -33,6 +36,8 @@
     const k2 = deriv(mid, w);
     p.psi += k2.psi * h; p.th += k2.th * h; p.ph += k2.ph * h;
   }
+  const mean3 = (arr) => { let s = [0, 0, 0]; arr.forEach(q => { s[0] += q.a[0]; s[1] += q.a[1]; s[2] += q.a[2]; }); return [s[0] / arr.length, s[1] / arr.length, s[2] / arr.length]; };
+  const angleBetween = (p, q) => { const d = (p[0] * q[0] + p[1] * q[1] + p[2] * q[2]) / (hyp(p) * hyp(q) || 1); return Math.acos(Math.max(-1, Math.min(1, d))) * R2D; };
 
   class Engine {
     constructor(cfg, handlers) { this.cfg = cfg; this.h = handlers || {}; this.reset(); }
@@ -40,71 +45,85 @@
     setOrientation(o) { this.lastOri = o; }
     reset() {
       this.buf = []; this.state = 'idle'; this.ffRun = 0; this.coolUntil = -1; this.lastOri = null;
-      this.live = { aG: 1, w: 0, state: 'idle', airMs: 0 };
+      this.prev = null; this.vt = null; this.burst = null; this.pending = null; this.lastThrowSpan = null; this.burstCool = -1;
+      this.live = { aG: 1, w: 0, roll: 0, state: 'idle', airMs: 0, burst: false };
     }
     _setState(s) { if (s !== this.state) { this.state = s; this.live.state = s; if (this.h.onState) this.h.onState(s); } }
 
+    // dt for integration. 'auto': virtual clock advanced by event.interval each event, re-synced to timeStamp on gaps/drift,
+    // so bunched delivery (two events 1 ms apart, then one 33 ms later) still integrates as 16.7 ms steps.
+    _dt(s) {
+      const p = this.prev;
+      if (!p) return 0;
+      const tsDt = (s.t - p.t) / 1000;
+      let iv = s.iv;
+      if (this.cfg.detect.dtMode === 'timestamp' || iv == null || !isFinite(iv) || iv <= 0) { this.vt = null; return Math.max(0, tsDt); }
+      iv = iv > 1 ? iv / 1000 : iv;           // iOS Safari has reported interval in seconds, Chrome in ms
+      const ivMs = iv * 1000;
+      if (this.vt == null) this.vt = p.t;
+      const pred = this.vt + ivMs, err = s.t - pred;
+      let dt;
+      if (err > 1.5 * ivMs) { dt = (s.t - this.vt) / 1000; this.vt = s.t; }          // dropped event(s): trust the clock
+      else if (err < -3 * ivMs) { dt = iv; this.vt = s.t; }                            // virtual clock ran ahead
+      else { dt = iv; this.vt = pred + 0.05 * err; }                                   // normal: nominal step, gentle re-sync
+      return dt;
+    }
+
     push(raw) {
       const d = this.cfg.detect, k = this.cfg.rateScale || 1;
-      const s = { t: raw.t, a: raw.a, u: raw.u || null,
-                  r: [raw.r[0] * k, raw.r[1] * k, raw.r[2] * k], o: this.lastOri };
+      const s = { t: raw.t, iv: raw.iv, a: raw.a, u: raw.u || null, r: [raw.r[0] * k, raw.r[1] * k, raw.r[2] * k], o: this.lastOri };
       s.aG = hyp(s.a) / d.g; s.w = hyp(s.r);
+      s.dt = this._dt(s); this.prev = s;
       this.buf.push(s);
       const idx = this.buf.length - 1;
-      this.live.aG = s.aG; this.live.w = s.w;
+      this.live.aG = s.aG; this.live.w = s.w; this.live.roll = s.r[2];
+
+      this._burstStep(s);
 
       if (this.state === 'idle' || this.state === 'cooldown') {
         if (this.state === 'cooldown' && s.t >= this.coolUntil) this._setState('idle');
-        while (this.buf.length > 1 && s.t - this.buf[0].t > 2000) this.buf.shift();
-        if (this.state !== 'idle') return;
-        this.ffRun = s.aG < d.ffEnterG ? this.ffRun + 1 : 0;
-        if (this.ffRun >= d.ffEnterSamples) this._takeoff(this.buf.length - 1);
+        if (!this.burst && !this.pending) while (this.buf.length > 1 && s.t - this.buf[0].t > 2000) this.buf.shift();
+        if (this.state === 'idle') {
+          this.ffRun = s.aG < d.ffEnterG ? this.ffRun + 1 : 0;
+          if (this.ffRun >= d.ffEnterSamples) this._takeoff(this.buf.length - 1);
+        }
       } else if (this.state === 'air') {
         this._air(idx, s);
       } else if (this.state === 'post') {
-        if (s.t >= this.snap.t + d.postMs) this._finalize(s);
+        // wait for the catch to settle, and for any rotation burst that is still going (an early false "landing" would
+        // otherwise cut the flip short) - but never longer than burstMaxMs
+        const settled = s.t >= this.snap.t + d.postMs && !this.burst && (!this.pending || s.t >= this.pending.finalizeAt);
+        if (settled || s.t >= this.snap.t + d.postMs + d.burstMaxMs) this._finalize(s);
       }
+      if (this.pending && s.t >= this.pending.finalizeAt) this._resolvePending(s);
     }
 
-    _takeoff(idx) {
+    // ---------- shared helpers ----------
+    _gravityBefore(t0) {
       const d = this.cfg.detect, b = this.buf;
-      let start = idx - (this.ffRun - 1), n = 0;
-      while (start > 0 && n < d.backdateMax && b[start - 1].aG < d.backdateG) { start--; n++; }
-      this.ffStart = start; this.ffT = b[start].t;
-      let is = start;
-      while (is > 0 && b[is - 1].t >= this.ffT - d.preRollMs) is--;
-      // initial gravity direction from the hold just before takeoff
-      const t0 = this.ffT - d.gravityWindowMs[0], t1 = this.ffT - d.gravityWindowMs[1];
-      let sum = [0, 0, 0], cnt = 0;
-      for (const s of b) if (s.t >= t0 && s.t <= t1 && s.aG > 0.6 && s.aG < 1.5) { sum[0] += s.a[0]; sum[1] += s.a[1]; sum[2] += s.a[2]; cnt++; }
-      let up = [0, 0, 1];
-      if (cnt >= 2) {
-        const sg = sum[2] < 0 ? -1 : 1, m = hyp(sum) || 1;       // assume screen-up at the start => up.z > 0
-        up = [sg * sum[0] / m, sg * sum[1] / m, sg * sum[2] / m];
-        this.preG = [sum[0] / cnt, sum[1] / cnt, sum[2] / cnt];
-      } else this.preG = null;
-      const th0 = Math.asin(Math.max(-1, Math.min(1, up[1])));
-      const ph0 = Math.atan2(-up[0], up[2]);
-      this.st = { p: { psi: 0, th: th0, ph: ph0 }, th0, ph0, nA: 0, nB: 0, nG: 0, peakW: 0, clip: 0, gaps: 0 };
-      this.outRun = 0; this.snap = null; this.integIdx = is; this.ffRun = 0;
-      for (let i = is + 1; i <= idx; i++) this._integrate(b[i - 1], b[i], this.st);
-      this._setState('air');
-      this.live.airMs = b[idx].t - this.ffT;
+      const sel = b.filter(s => s.t >= t0 - d.gravityWindowMs[0] && s.t <= t0 - d.gravityWindowMs[1] && s.aG > 0.6 && s.aG < 1.5);
+      let up = [0, 0, 1], preG = null;
+      if (sel.length >= 2) {
+        const m = mean3(sel), sg = m[2] < 0 ? -1 : 1, n = hyp(m) || 1;   // assume screen-up at the start => up.z > 0
+        up = [sg * m[0] / n, sg * m[1] / n, sg * m[2] / n]; preG = m;
+      }
+      return { up, preG };
     }
-
+    _newState(up) {
+      const th0 = Math.asin(Math.max(-1, Math.min(1, up[1]))), ph0 = Math.atan2(-up[0], up[2]);
+      return { p: { psi: 0, th: th0, ph: ph0 }, th0, ph0, nA: 0, nB: 0, nG: 0, peakW: 0, pk: [0, 0, 0], clip: 0, gaps: 0 };
+    }
     _integrate(s0, s1, st) {
       const d = this.cfg.detect;
-      let dt = (s1.t - s0.t) / 1000;
-      if (dt <= 0) return;
-      if (dt * 1000 > d.maxGapMs) st.gaps++;
+      let dt = s1.dt;
+      if (!(dt > 0)) return;
+      if ((s1.t - s0.t) > d.maxGapMs) st.gaps++;
       if (dt > 0.25) dt = 0.25;
       const w0 = [s0.r[1] * D2R, s0.r[2] * D2R, s0.r[0] * D2R];     // [wx=beta, wy=gamma, wz=alpha]
       const w1 = [s1.r[1] * D2R, s1.r[2] * D2R, s1.r[0] * D2R];
       st.nA += 0.5 * (s0.r[0] + s1.r[0]) * dt; st.nB += 0.5 * (s0.r[1] + s1.r[1]) * dt; st.nG += 0.5 * (s0.r[2] + s1.r[2]) * dt;
-      for (const q of [s0, s1]) {
-        const m = Math.max(Math.abs(q.r[0]), Math.abs(q.r[1]), Math.abs(q.r[2]));
-        if (m > st.peakW) st.peakW = m;
-      }
+      for (let i = 0; i < 3; i++) st.pk[i] = Math.max(st.pk[i], Math.abs(s0.r[i]), Math.abs(s1.r[i]));
+      st.peakW = Math.max(st.pk[0], st.pk[1], st.pk[2]);
       if (Math.max(Math.abs(s1.r[0]), Math.abs(s1.r[1]), Math.abs(s1.r[2])) >= d.clipDps) st.clip++;
       const wmax = Math.max(Math.hypot(...w0), Math.hypot(...w1));
       const n = Math.max(1, Math.min(60, Math.ceil(wmax * dt / (3 * D2R))));
@@ -114,7 +133,46 @@
         advance(st.p, [w0[0] + (w1[0] - w0[0]) * f, w0[1] + (w1[1] - w0[1]) * f, w0[2] + (w1[2] - w0[2]) * f], h);
       }
     }
-    _copy(st) { return { p: Object.assign({}, st.p), th0: st.th0, ph0: st.ph0, nA: st.nA, nB: st.nB, nG: st.nG, peakW: st.peakW, clip: st.clip, gaps: st.gaps }; }
+    _copy(st) { return { p: Object.assign({}, st.p), th0: st.th0, ph0: st.ph0, nA: st.nA, nB: st.nB, nG: st.nG, peakW: st.peakW, pk: st.pk.slice(), clip: st.clip, gaps: st.gaps }; }
+    _measureOf(st) {
+      return { yawDeg: st.p.psi * R2D, flipDeg: (st.p.ph - st.ph0) * R2D, pitchDeg: (st.p.th - st.th0) * R2D,
+        peakW: st.peakW, peakAlpha: st.pk[0], peakBeta: st.pk[1], peakGamma: st.pk[2], clipped: st.clip, gaps: st.gaps,
+        naive: { alpha: st.nA, beta: st.nB, gamma: st.nG }, startTiltDeg: { pitch: st.th0 * R2D, roll: st.ph0 * R2D } };
+    }
+    // |a| statistics over buffer samples with t in [t0,t1]
+    _aStats(t0, t1) {
+      const d = this.cfg.detect, w = this.buf.filter(s => s.t >= t0 && s.t <= t1);
+      if (!w.length) return { minAG: null, airP80G: null, runSamples: 0, runMs: 0 };
+      const vals = w.map(s => s.aG), minAG = Math.min.apply(null, vals);
+      const inner = vals.slice(Math.min(2, vals.length >> 2), vals.length - Math.min(2, vals.length >> 2)).sort((x, y) => x - y);
+      const p80 = inner.length ? inner[Math.min(inner.length - 1, Math.floor(0.8 * inner.length))] : minAG;
+      let best = 0, run = 0, bestMs = 0, runStart = 0;
+      for (let i = 0; i < w.length; i++) {
+        if (w[i].aG < d.ffEnterG) { if (!run) runStart = w[i].t; run++; if (run > best) { best = run; bestMs = w[i].t - runStart; } } else run = 0;
+      }
+      return { minAG, airP80G: p80, runSamples: best, runMs: bestMs };
+    }
+    _tiltAfter(tEnd, preG) {
+      const post = this.buf.filter(q => q.t >= tEnd + 100 && q.aG > 0.7 && q.aG < 1.3);
+      if (post.length < 2 || !preG) return null;
+      return angleBetween(preG, mean3(post));
+    }
+
+    // ---------- A) free-fall detector ----------
+    _takeoff(idx) {
+      const d = this.cfg.detect, b = this.buf;
+      let start = idx - (this.ffRun - 1), n = 0;
+      while (start > 0 && n < d.backdateMax && b[start - 1].aG < d.backdateG) { start--; n++; }
+      this.ffStart = start; this.ffT = b[start].t;
+      let is = start;
+      while (is > 0 && b[is - 1].t >= this.ffT - d.preRollMs) is--;
+      const gv = this._gravityBefore(this.ffT);
+      this.preG = gv.preG; this.st = this._newState(gv.up);
+      this.outRun = 0; this.snap = null; this.ffRun = 0;
+      for (let i = is + 1; i <= idx; i++) this._integrate(b[i - 1], b[i], this.st);
+      this._setState('air');
+      this.live.airMs = b[idx].t - this.ffT;
+    }
 
     _air(idx, s) {
       const d = this.cfg.detect, b = this.buf, prev = b[idx - 1];
@@ -130,14 +188,14 @@
           return this._land();
         }
       }
-      if (s.t - this.ffT > d.maxAirMs) { this._setState('cooldown'); this.coolUntil = s.t + d.cooldownMs; this.buf = []; if (this.h.onHop) this.h.onHop({ reason: 'timeout' }); }
+      if (s.t - this.ffT > d.maxAirMs) { this._setState('cooldown'); this.coolUntil = s.t + d.cooldownMs; if (this.h.onHop) this.h.onHop({ reason: 'timeout', airMs: s.t - this.ffT }); }
     }
 
     _land() {
       const d = this.cfg.detect, sn = this.snap;
       const airMs = sn.t - this.ffT;
       if (airMs < d.minAirMs) {
-        this._setState('cooldown'); this.coolUntil = sn.t + d.cooldownMs; this.buf = [];
+        this._setState('cooldown'); this.coolUntil = sn.t + d.cooldownMs;
         if (this.h.onHop) this.h.onHop({ reason: 'hop', airMs });
         return;
       }
@@ -146,34 +204,108 @@
 
     _finalize(s) {
       const d = this.cfg.detect, sn = this.snap, b = this.buf;
-      let sum = [0, 0, 0], cnt = 0;
-      for (const q of b) if (q.t >= sn.t + 100 && q.aG > 0.7 && q.aG < 1.3) { sum[0] += q.a[0]; sum[1] += q.a[1]; sum[2] += q.a[2]; cnt++; }
-      let tilt = null;
-      if (cnt >= 2 && this.preG) {
-        const dot = (sum[0] / cnt * this.preG[0] + sum[1] / cnt * this.preG[1] + sum[2] / cnt * this.preG[2]) / ((hyp(sum) / cnt) * hyp(this.preG));
-        tilt = Math.acos(Math.max(-1, Math.min(1, dot))) * R2D;
+      const tilt = this._tiltAfter(sn.t, this.preG);
+      const air = this._aStats(this.ffT, sn.t);
+      const measure = Object.assign(this._measureOf(sn), { tiltDeg: tilt, airMs: this.airMs, minAG: air.minAG, airP80G: air.airP80G, source: 'air' });
+      const airMeasure = Object.assign({}, measure);
+      // attach / merge a rotation burst covering this throw
+      let burstSummary = null;
+      const span = { t0: this.ffT, t1: sn.t };
+      this.lastThrowSpan = span;
+      const pb = this.pending && this._overlaps(this.pending, span) ? this.pending : null;
+      if (pb) { burstSummary = this._burstMeasure(pb); this.pending = null; }
+      let note = null;
+      if (burstSummary && d.mergeBurst) {
+        const af = Math.abs(measure.flipDeg), bf = Math.abs(burstSummary.flipDeg);
+        if (bf >= 1.3 * af && bf >= af + 90 && Math.sign(burstSummary.flipDeg) === Math.sign(measure.flipDeg || burstSummary.flipDeg)) {
+          measure.flipDeg = burstSummary.flipDeg; measure.yawDeg = burstSummary.yawDeg; measure.pitchDeg = burstSummary.pitchDeg;
+          if (burstSummary.tiltDeg != null) measure.tiltDeg = burstSummary.tiltDeg;
+          measure.source = 'burst'; note = 'roll taken from the rotation burst (air window counted only ' + af.toFixed(0) + ' deg)';
+        }
       }
-      const measure = {
-        yawDeg: sn.p.psi * R2D, flipDeg: (sn.p.ph - sn.ph0) * R2D, pitchDeg: (sn.p.th - sn.th0) * R2D,
-        tiltDeg: tilt, airMs: this.airMs, peakW: sn.peakW, clipped: sn.clip, gaps: sn.gaps,
-        naive: { alpha: sn.nA, beta: sn.nB, gamma: sn.nG },
-        startTiltDeg: { pitch: sn.th0 * R2D, roll: sn.ph0 * R2D }
-      };
       const result = SG.classify(measure, this.cfg);
       if (measure.clipped) result.note = 'gyro clipped (' + measure.clipped + ' samples) - spin may be under-counted';
-      // raw samples: from 600 ms before takeoff to now
-      const t0 = this.ffT - 600, t00 = this.ffT;
-      const samples = [];
+      if (note) result.note = (result.note ? result.note + '; ' : '') + note;
+      const t0 = this.ffT - 600, t00 = this.ffT, samples = [];
       for (const q of b) if (q.t >= t0) samples.push([+(q.t - t00).toFixed(1), +q.a[0].toFixed(3), +q.a[1].toFixed(3), +q.a[2].toFixed(3),
         q.u ? +q.u[0].toFixed(3) : null, q.u ? +q.u[1].toFixed(3) : null, q.u ? +q.u[2].toFixed(3) : null,
-        +q.r[0].toFixed(2), +q.r[1].toFixed(2), +q.r[2].toFixed(2),
-        q.o ? [+q.o[0].toFixed(1), +q.o[1].toFixed(1), +q.o[2].toFixed(1)] : null]);
+        +q.r[0].toFixed(2), +q.r[1].toFixed(2), +q.r[2].toFixed(2), q.o ? [+q.o[0].toFixed(1), +q.o[1].toFixed(1), +q.o[2].toFixed(1)] : null]);
       const rec = { id: Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36), when: new Date().toISOString(),
-        measure, result, landedAtMs: +(sn.t - t00).toFixed(1),
+        kind: 'throw', detected: 'freefall', measure, airMeasure, burst: burstSummary, result, landedAtMs: +(sn.t - t00).toFixed(1),
+        tStart: this.ffT - 600, tEnd: sn.t + d.postMs,
         samplesCols: ['t_ms(0=freefall start)', 'ax', 'ay', 'az (accelIncludingGravity m/s2)', 'ux', 'uy', 'uz (acceleration m/s2)', 'alpha', 'beta', 'gamma (rotationRate deg/s)', 'orientation[alpha,beta,gamma]'],
         samples };
-      this.buf = []; this.coolUntil = s.t + d.cooldownMs; this._setState('cooldown');
+      this.coolUntil = s.t + d.cooldownMs; this._setState('cooldown');
       if (this.h.onThrow) this.h.onThrow(rec);
+    }
+
+    // ---------- B) rotation-burst detector ----------
+    _burstStep(s) {
+      const d = this.cfg.detect;
+      if (!this.burst) {
+        if (s.w >= d.burstEnterDps && s.t >= this.burstCool) { this.burst = { startT: s.t, lastActiveT: s.t, peakW: s.w, quiet: 0 }; this.live.burst = true; }
+        return;
+      }
+      const b = this.burst; b.peakW = Math.max(b.peakW, s.w);
+      if (s.w >= d.burstExitDps) { b.lastActiveT = s.t; b.quiet = 0; } else b.quiet += s.dt * 1000;
+      if (b.quiet >= d.burstQuietMs || s.t - b.startT > d.burstMaxMs) {
+        b.endT = b.lastActiveT; b.finalizeAt = b.endT + d.postMs;
+        this.burst = null; this.live.burst = false; this.burstCool = s.t;
+        if (this.pending) this._resolvePending(s, true);     // previous one still waiting: close it out
+        this.pending = b;
+      }
+    }
+    _overlaps(b, span) { return b.startT <= span.t1 + 200 && b.endT >= span.t0 - 200; }
+
+    _burstMeasure(b) {
+      const d = this.cfg.detect, buf = this.buf;
+      const t0 = b.startT - d.burstPreRollMs;
+      const win = buf.filter(s => s.t >= t0 && s.t <= b.endT);
+      const gv = this._gravityBefore(b.startT);
+      const st = this._newState(gv.up);
+      for (let i = 1; i < win.length; i++) this._integrate(win[i - 1], win[i], st);
+      const a = this._aStats(b.startT, b.endT);
+      const tilt = this._tiltAfter(b.endT, gv.preG);
+      return Object.assign(this._measureOf(st), { tiltDeg: tilt, airMs: null, durationMs: b.endT - b.startT,
+        minAG: a.minAG, airP80G: a.airP80G, runBelowSamples: a.runSamples, runBelowMs: a.runMs, source: 'burst' });
+    }
+
+    // why a burst did not become a toss
+    explain(m) {
+      const d = this.cfg.detect, f = x => (x == null ? '?' : x.toFixed(2));
+      if (m.minAG != null && m.minAG >= d.ffEnterG) return '|a| never dropped below ' + d.ffEnterG + ' g (minimum was ' + f(m.minAG) + ' g), so no free-fall';
+      if (m.runBelowSamples < d.ffEnterSamples) return 'free-fall lasted only ' + m.runBelowSamples + ' sample(s) below ' + d.ffEnterG + ' g (need ' + d.ffEnterSamples + ')';
+      if (m.runBelowMs < d.minAirMs) return 'air too short: ~' + Math.round(m.runBelowMs) + ' ms of free-fall (minimum ' + d.minAirMs + ' ms)';
+      return 'free-fall seen but no catch impact / landing was found';
+    }
+    _fallbackOk(m) {
+      const d = this.cfg.detect;
+      const rot = Math.max(Math.abs(m.flipDeg), Math.abs(m.yawDeg), Math.abs(m.pitchDeg));
+      return d.burstFallback && m.minAG != null && m.minAG < d.fallbackMinAG &&
+        this._belowRun(m) && rot >= d.fallbackMinDeg && m.durationMs >= d.fallbackMinMs && m.durationMs <= d.fallbackMaxMs;
+    }
+    _belowRun(m) { return m.fallbackRun >= this.cfg.detect.fallbackRunSamples; }
+
+    _resolvePending(s, force) {
+      const d = this.cfg.detect, b = this.pending;
+      if (!b) return;
+      if (!force && (this.state === 'air' || this.state === 'post') && this.ffT <= b.endT + 200 && s.t < b.finalizeAt + d.maxAirMs) return; // let the throw claim it
+      this.pending = null;
+      if (this.lastThrowSpan && this._overlaps(b, this.lastThrowSpan)) return;        // already reported as part of a throw
+      const m = this._burstMeasure(b);
+      // run of |a| below the (looser) fallback level, in samples
+      const win = this.buf.filter(q => q.t >= b.startT && q.t <= b.endT);
+      let best = 0, run = 0; win.forEach(q => { if (q.aG < d.fallbackMinAG) { run++; best = Math.max(best, run); } else run = 0; });
+      m.fallbackRun = best;
+      const ok = this._fallbackOk(m);
+      const result = SG.classify(m, this.cfg);
+      if (m.clipped) result.note = 'gyro clipped (' + m.clipped + ' samples) - spin may be under-counted';
+      const rec = { id: Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36), when: new Date().toISOString(),
+        kind: ok ? 'throw' : 'burst', detected: ok ? 'burst-fallback' : 'none', measure: m, airMeasure: null, burst: m, result,
+        reason: ok ? 'free-fall was marginal (min |a| ' + (m.minAG).toFixed(2) + ' g); toss found from the rotation burst' : this.explain(m),
+        landedAtMs: null, tStart: b.startT - 600, tEnd: b.endT + d.postMs, samples: [] };
+      if (ok) { this.lastThrowSpan = { t0: b.startT, t1: b.endT }; if (this.h.onThrow) this.h.onThrow(rec); }
+      else if (this.h.onBurst) this.h.onBurst(rec);
     }
   }
 

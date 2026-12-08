@@ -14,7 +14,7 @@
   const SG = g.SG || (g.SG = {});
 
   SG.DEFAULT_CONFIG = {
-    version: 1,
+    version: 2,
     stance: 'regular',        // 'regular' | 'goofy'
     flipSign: -1,             // regular stance: sign(gamma) of a KICKFLIP
     yawBacksideSign: -1,      // regular stance: sign(alpha) of a BACKSIDE shove-it (pop shove-it)
@@ -22,23 +22,37 @@
 
     detect: {
       g: 9.80665,
-      ffEnterG: 0.6,          // |a| below this ...
-      ffEnterSamples: 3,      // ... for this many consecutive samples (~50 ms @60Hz) => takeoff
-      backdateG: 0.9,         // walk takeoff back over preceding samples below this
+      dtMode: 'auto',         // 'auto' = smooth virtual clock from event.interval (robust to bunched delivery); 'timestamp' = raw event.timeStamp deltas
+      // --- free-fall (primary) detector. Loosened in v0.2: real phones read 0.1-0.4 g in the air, more when spinning off-centre.
+      ffEnterG: 0.75,         // |a| below this ...
+      ffEnterSamples: 2,      // ... for this many consecutive samples (~33 ms @60Hz) => takeoff
+      backdateG: 1.0,         // walk takeoff back over preceding samples below this
       backdateMax: 4,
-      preRollMs: 40,          // also integrate rotation this long before free-fall (flick during release)
+      preRollMs: 50,          // also integrate rotation this long before free-fall (flick during release)
       gravityWindowMs: [260, 60], // pre-takeoff window (ms before takeoff) used for the initial gravity/tilt
-      ffExitG: 0.9,           // |a| back above this => maybe landing
-      exitSamples: 3,         // ... for this many samples
-      impactG: 1.7,           // peak |a| in the exit run that confirms a catch
-      settleDps: 150,         // or: mean |rate| in exit run below this (rotation stopped) confirms a catch
-      landMaxRun: 12,         // give up waiting for confirmation, treat as landed
-      minAirMs: 250,          // shorter = tiny hop, ignored
+      ffExitG: 1.05,          // |a| back above this => maybe landing
+      exitSamples: 2,         // ... for this many samples
+      impactG: 1.5,           // peak |a| in the exit run that confirms a catch
+      settleDps: 120,         // or: mean |rate| in exit run below this (rotation stopped) confirms a catch
+      landMaxRun: 10,         // give up waiting for confirmation, treat as landed
+      minAirMs: 150,          // shorter = tiny hop, ignored (a real palm toss is ~250-500 ms)
       maxAirMs: 3000,         // longer = cancel
       postMs: 250,            // collect this long after the catch to read final orientation
       cooldownMs: 400,
       clipDps: 1950,          // gyro saturation guard (iPhone gyro full scale ~2000 deg/s)
-      maxGapMs: 60            // flag gaps between samples above this
+      maxGapMs: 60,           // flag gaps between samples above this
+      // --- rotation-burst fallback detector (works even when free-fall is marginal)
+      burstEnterDps: 300,     // |rate| above this starts a burst
+      burstExitDps: 120,      // below this for burstQuietMs ends it
+      burstQuietMs: 80,
+      burstMaxMs: 2500,
+      burstPreRollMs: 60,
+      burstFallback: true,    // treat qualifying bursts as tosses when free-fall was not detected
+      fallbackMinAG: 1.0,     // ... only if |a| dipped below this (some free-fall-ish dip)
+      fallbackRunSamples: 4,  // ... for at least this many consecutive samples
+      fallbackMinDeg: 150,    // ... and some axis rotated at least this much
+      fallbackMinMs: 120, fallbackMaxMs: 1800,
+      mergeBurst: true        // if the air window under-counts flip vs. the rotation burst, use the burst's numbers
     },
 
     quant: {
@@ -78,6 +92,42 @@
   };
 
   SG.TRICK_NAMES = SG.DEFAULT_CONFIG.rules.map(r => r.name).concat(['540 Kickflip', '540 Shove-It', '720 Heelflip', 'Impossible', 'BAILED']);
+
+  SG.VERSION = '0.2';
+  SG.CAL_KEY = 'skatephone.cal.v1';
+
+  const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
+  const median = a => { const b = a.slice().sort((x, y) => x - y), n = b.length; return n ? (n % 2 ? b[(n - 1) / 2] : (b[n / 2 - 1] + b[n / 2]) / 2) : NaN; };
+
+  /* items: [{flipDeg (raw sensor sign), airMs|null, airP80G|null, minAG, peakGamma}]  from the user's 5 kickflips.
+   * returns learned values or {error}. */
+  SG.learnFromThrows = function (items, stance) {
+    const use = items.filter(i => Math.abs(i.flipDeg) >= 100);
+    if (use.length < 3) return { error: 'Only ' + use.length + ' usable throws (need >= 3 with at least 100 deg of roll).' };
+    const pos = use.filter(i => i.flipDeg > 0).length, neg = use.length - pos;
+    const dom = pos >= neg ? 1 : -1, consistency = Math.max(pos, neg) / use.length;
+    const st = stance === 'goofy' ? -1 : 1;
+    const mags = use.map(i => Math.abs(i.flipDeg));
+    const ff = use.filter(i => i.airP80G != null && i.airMs != null);
+    const L = { n: use.length, consistency: +consistency.toFixed(2), flipSign: dom * st, stance,
+      medianFlipDeg: Math.round(median(use.map(i => i.flipDeg))), learnedAt: new Date().toISOString(), notes: [] };
+    if (consistency < 0.8) L.notes.push('Roll direction was mixed (' + pos + ' + / ' + neg + ' -). Sign taken from the majority.');
+    L.flipMin = +clamp(0.8 * Math.min.apply(null, mags) / 360, 0.35, 0.62).toFixed(2);
+    L.burstEnterDps = Math.round(clamp(0.35 * median(use.map(i => i.peakGamma || 0)), 150, 400));
+    if (ff.length >= 2) {
+      L.ffEnterG = +clamp(1.25 * Math.max.apply(null, ff.map(i => i.airP80G)) + 0.05, 0.65, 0.95).toFixed(2);
+      L.ffExitG = +clamp(L.ffEnterG + 0.25, 0.9, 1.25).toFixed(2);
+      L.minAirMs = Math.round(clamp(0.6 * Math.min.apply(null, ff.map(i => i.airMs)), 100, 200));
+    } else L.notes.push('Free-fall was detected on < 2 throws, so the free-fall thresholds were left unchanged (rotation fallback is catching your tosses).');
+    return L;
+  };
+  SG.applyLearned = function (cfg, L) {
+    if (!L || L.error) return cfg;
+    if (L.flipSign) cfg.flipSign = L.flipSign;
+    ['ffEnterG', 'ffExitG', 'minAirMs', 'burstEnterDps'].forEach(k => { if (L[k] != null) cfg.detect[k] = L[k]; });
+    if (L.flipMin != null) cfg.quant.flipMin = L.flipMin;
+    return cfg;
+  };
 
   if (typeof module !== 'undefined') module.exports = SG.DEFAULT_CONFIG;
 })(typeof window !== 'undefined' ? window : globalThis);

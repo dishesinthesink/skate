@@ -53,3 +53,26 @@ End-over-end (pitch) >= 0.75 turn = "Impossible" (bonus, untested on hardware).
   which can defeat the 0.6 g free-fall test for very fast spins. Tune `ffEnterG/ffExitG` from recorded throws.
 - Quick-tunnel URLs change on every restart (a Home Screen icon points at one origin). No service worker is used on purpose.
 - Everything was verified with synthetic streams only; real-world thresholds must be tuned from exported throws (Debug > Export).
+
+
+## v0.2 - Kickflip Lab (what changed and why)
+Open `.../skate/?lab` (or `#lab`, or the orange KICKFLIP LAB button). Lab = live |a| and roll-rate meters, a plain-language verdict
+after every toss, a guided "throw 5 kickflips" calibration (learns flip sign + thresholds, saved in localStorage key
+`skatephone.cal.v1`, used by the game), and "Send data" (JSON of the rolling 60 s raw buffer + per-toss summaries + learned values).
+
+Skeptical review of v0.1 vs. real iPhones - things fixed/loosened:
+1. Free-fall too strict: 0.6 g x 3 samples -> 0.75 g x 2 (a real phone reads 0.1-0.4 g in the air, more when spinning off-centre
+   or with hand-release jerk). Exit 0.9 g -> 1.05 g. Min air time 250 -> 150 ms (real palm toss = 250-500 ms).
+2. Detection depended on |a| alone: added a rotation-burst detector (|rate| > 300 deg/s until quiet for 80 ms) that integrates
+   the roll over the burst even if free-fall is marginal. A burst with no toss is reported as "spin seen but toss not detected"
+   with a reason (|a| never below threshold / free-fall too few samples / air too short). Bursts whose |a| dips below 1.0 g for
+   >= 4 samples and rotate >= 150 deg are promoted to tosses (`detected: burst-fallback`).
+3. Early/false landing (hand jerk or centripetal spike mid-air) used to cut the flip short: the result now waits for any ongoing
+   rotation burst to finish, and if the air window counts < 1/1.3 of the burst's roll, the burst's numbers are used (`source: burst`).
+4. dt: integrating with raw `event.timeStamp` deltas is wrong when Safari delivers bunched events. dtMode 'auto' advances a
+   virtual clock by `event.interval` (seconds on iOS; ms in Chrome - auto-detected) and re-syncs to timeStamp on gaps/drift.
+5. Unchanged and still believed right: rotationRate in deg/s with alpha=z, beta=x, gamma=y; accelerationIncludingGravity is
+   sign-flipped on iOS but only its magnitude and the sign of Z at rest are used; world-frame drift over < 1 s of gyro is negligible
+   (< 1 deg); roll about the long axis is almost independent of the initial tilt estimate.
+Offline tests (node test/run.js) now also cover marginal free-fall fallback, spin-without-toss reasons, air-too-short reasons,
+false early landing + burst merge, jittery timestamps (auto vs timestamp dt), calibration learning, and the rolling recorder.
