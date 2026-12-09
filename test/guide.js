@@ -140,7 +140,7 @@ console.log('== wiring: index.html, script versions, DOM ids ==');
   check('main screen has the Trick Guide button, lab links to it', /id="guideBtn"/.test(html) && /id="labGuide"/.test(html));
   const v = SG.VERSION;
   const tags = [...html.matchAll(/(?:src|href)="[^"]+\?v=([0-9.]+)"/g)].map(m => m[1]);
-  check('version is 0.6+ and every ?v= cache-buster matches', /^0\.6/.test(v) && tags.length >= 10 && tags.every(x => x === v), 'VERSION=' + v + ' tags=' + [...new Set(tags)]);
+  check('version is 0.6/0.7 and every ?v= cache-buster matches', /^0\.[67]/.test(v) && tags.length >= 10 && tags.every(x => x === v), 'VERSION=' + v + ' tags=' + [...new Set(tags)]);
   check('guide scripts are loaded (src/guide.js before guide-ui.js)', html.indexOf('src/guide.js') > 0 && html.indexOf('src/guide.js') < html.indexOf('guide-ui.js') && html.indexOf('guide-ui.js') > html.indexOf('lab.js'));
   check('no CDN / external script', !/<script[^>]+src="https?:/.test(html) && !/https?:\/\/[^"']+\.js/.test(ui));
 }

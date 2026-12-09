@@ -153,3 +153,26 @@ header{display:flex;align-items:flex-end;gap:22px;padding:10px 4px 0}
 .gcard .gn em{display:block;margin:2px 0 0}
 .gc small{text-transform:none!important}
 .ghint{position:static!important;text-align:center;font-size:12px;opacity:.8;margin:-2px 4px 8px;line-height:1.4}.ghint .ca{color:#ffb36b}.ghint .cb{color:#7fe3ff}
+
+/* ---------- v0.7: scrolling blacktop asphalt background ---------- */
+.road{position:fixed;inset:0;z-index:0;overflow:hidden;background:#2c2c2e;pointer-events:none}
+.road-track{position:absolute;left:0;right:0;top:0;will-change:transform}
+.road-tile{width:100%;background-size:100% 100%;background-repeat:no-repeat}
+.road-shade{position:absolute;inset:0;
+  background:radial-gradient(ellipse 120% 80% at 50% 42%,rgba(255,255,255,.05) 0,rgba(255,255,255,0) 55%),
+             radial-gradient(ellipse 95% 75% at 50% 50%,rgba(0,0,0,0) 45%,rgba(0,0,0,.55) 100%)}
+#screen.screen{background:transparent;z-index:1}
+.screen.bail::before{content:"";position:absolute;inset:0;z-index:-1;background:rgba(150,12,30,.62);pointer-events:none}
+/* v0.7: Lab and Trick Guide get a dark charcoal backdrop that matches the asphalt (static, no motion behind the panels).
+   The guide's 3D stage keeps its own blue stage. */
+.lab,.guide{background-color:#1b1b1e;
+  background-image:radial-gradient(ellipse 120% 70% at 50% 0%,rgba(255,255,255,.045),rgba(255,255,255,0) 60%),linear-gradient(180deg,#232326,#17171a)}
+.lab .card,.guide .gcard{background:rgba(255,255,255,.085);box-shadow:0 4px 0 rgba(0,0,0,.5),inset 0 0 0 1px rgba(255,255,255,.09)}
+.trick,.sub,.stat{text-shadow:0 2px 0 rgba(0,0,0,.55),0 0 18px rgba(0,0,0,.45)}
+.trick{text-shadow:0 5px 0 rgba(0,0,0,.6),0 0 30px rgba(0,0,0,.55)}
+.start{box-shadow:0 6px 0 rgba(0,0,0,.6)}
+.guidebtn{box-shadow:0 6px 0 rgba(0,0,0,.6)}
+.labbtn{box-shadow:0 6px 0 rgba(0,0,0,.6)}
+.history li{background:rgba(0,0,0,.5)}
+#gear{background:rgba(0,0,0,.45)}
+.ver{text-shadow:0 1px 3px rgba(0,0,0,.8)}

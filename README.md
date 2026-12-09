@@ -196,3 +196,28 @@ New config `tumble: { enabled, minDeg: 250, minFrac: 0.33 }`: a kickflip-directi
 passes both thresholds is named **360 Flip**. Everything else (kickflip, heelflip, varials, shove-its, triples, the Guide's
 synthetic 360 flip) is untouched. The lab verdict now also shows the plain per-axis sums and the off-axis tumble share.
 Only ~15 real throws of one technique back this rule; see the test fixture `test/fixtures/dillon-360flip-v062.json`.
+
+## v0.7 - scrolling blacktop asphalt background
+
+The blue wave background of the main game screen is replaced by a **blacktop asphalt** surface that scrolls **top to bottom**
+(as if rolling forward down the street) at **70 CSS px/s**. It is generated procedurally at load by `src/asphalt.js`
+(seeded, no image files, no CDN):
+
+- dark charcoal binder with large soft tonal patches and a light film grain;
+- aggregate: small chips plus bigger irregular pebbles (light grey / mid grey / warm), lit from the top-left, the bigger
+  ones with a thin dark cartoon outline;
+- three tar-sealed cracks with branches (dark outline + near-black tar fill + faint sheen);
+- two oil stains (dark blobby radial gradients);
+- painted markings: a worn, chipped dashed yellow lane line on the left and a short worn white parking-stall stripe
+  coming in from the right edge, both with a thin dark outline;
+- a soft vignette and centre glow in a fixed overlay (`.road-shade`) so the surface is not flat.
+
+Seamless: one tile (screen width x 1.6 screen heights) is drawn once; all noise blurs wrap in y, stones/cracks/stains/paint
+are drawn 3 times (shifted by -H, 0, +H), and the dashed line has a whole number of dash periods per tile. Two copies are
+stacked in `.road-track`, which is moved with `translate3d` by requestAnimationFrame and wraps modulo the tile height.
+Texture resolution is 1.5 device px per CSS px (tile is encoded as WebP). The animation pauses when the tab is hidden or
+the Lab / Trick Guide covers the screen, stops entirely under `prefers-reduced-motion: reduce`, and briefly speeds up
+(~3x, decaying over ~1 s) when a trick lands.
+
+The Lab and Trick Guide use a static dark-charcoal backdrop that matches the asphalt; the guide's 3D stage keeps its blue.
+The bail state tints the asphalt red instead of replacing it.
