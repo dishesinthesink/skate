@@ -1,13 +1,8 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;background:#0a3a9a;overscroll-behavior:none;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+html,body{margin:0;height:100%;background:#232325;overscroll-behavior:none;touch-action:manipulation;-webkit-user-select:none;user-select:none}
 body{font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;color:#fff}
 .screen{position:fixed;inset:0;display:flex;flex-direction:column;overflow:hidden;
-  padding:env(safe-area-inset-top) 16px env(safe-area-inset-bottom);
-  background-color:#1768e0;
-  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='320' height='320' viewBox='0 0 320 320' fill='none' stroke='%2358d6ff' stroke-width='5' stroke-linecap='round' opacity='.55'><path d='M10 40C60 0 90 80 150 40S250 0 310 50'/><path d='M0 110C50 70 110 150 170 110S260 80 320 130'/><path d='M20 190C70 150 100 230 160 190S250 160 300 210'/><path d='M0 270C60 230 110 310 180 270S270 240 320 290'/><path d='M60 20C40 70 90 100 70 150S20 230 60 300' stroke-width='3'/><path d='M240 10C220 60 270 100 250 150S200 230 240 310' stroke-width='3'/></svg>"),
-  radial-gradient(circle at 50% 35%,#2a86ff 0,#0e4bc0 60%,#082f85 100%);
-  background-size:320px 320px,100% 100%;animation:drift 14s linear infinite}
-@keyframes drift{to{background-position:320px 320px,0 0}}
+  padding:env(safe-area-inset-top) 16px env(safe-area-inset-bottom)}
 header{display:flex;align-items:flex-end;gap:22px;padding:10px 4px 0}
 .stat{display:flex;flex-direction:column;font-weight:900;font-size:30px;line-height:1}
 .stat small{font-size:11px;letter-spacing:.12em;text-transform:uppercase;opacity:.7;font-weight:700}
@@ -155,7 +150,14 @@ header{display:flex;align-items:flex-end;gap:22px;padding:10px 4px 0}
 .ghint{position:static!important;text-align:center;font-size:12px;opacity:.8;margin:-2px 4px 8px;line-height:1.4}.ghint .ca{color:#ffb36b}.ghint .cb{color:#7fe3ff}
 
 /* ---------- v0.7: scrolling blacktop asphalt background ---------- */
-.road{position:fixed;inset:0;z-index:0;overflow:hidden;background:#2c2c2e;pointer-events:none}
+/* v0.7.1: full-bleed. Cover the large viewport (toolbars collapsed) and reach into the safe areas, so the asphalt runs
+   under the status bar and behind Safari's translucent bottom toolbar. Anything the layer does not reach shows the
+   charcoal html/body background instead of the old blue. */
+.road{position:fixed;z-index:0;overflow:hidden;background:#232325;pointer-events:none;
+  left:0;right:0;bottom:auto;
+  top:calc(-1 * env(safe-area-inset-top, 0px));
+  height:calc(100vh + env(safe-area-inset-top, 0px) + env(safe-area-inset-bottom, 0px));
+  height:calc(100lvh + env(safe-area-inset-top, 0px) + env(safe-area-inset-bottom, 0px))}
 .road-track{position:absolute;left:0;right:0;top:0;will-change:transform}
 .road-tile{width:100%;background-size:100% 100%;background-repeat:no-repeat}
 .road-shade{position:absolute;inset:0;

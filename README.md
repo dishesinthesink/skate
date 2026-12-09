@@ -49,7 +49,7 @@ End-over-end (pitch) >= 0.75 turn = "Impossible" (bonus, untested on hardware).
   or many dropped samples add error.
 - iPhone gyro full scale is ~2000 deg/s; samples at/over 1950 deg/s are counted (`clipped`) and the result gets a warning note.
   A clipped peak always UNDER-counts rotation. 720 deg of shove in 0.4 s (+ roll) is near the limit; give the toss >= 0.5 s of air.
-- Centripetal acceleration of a fast-spinning phone (sensor is off-axis) raises |a| in the air (~0.5 g at 1000 deg/s for 1.5 cm offset),
+- Centripetal acceleration of a fast-spinning phone (sensor is off-axis) raises |a| in the air (~0.5 g at 1000 deg/s for a 0.6 inch offset),
   which can defeat the 0.6 g free-fall test for very fast spins. Tune `ffEnterG/ffExitG` from recorded throws.
 - Quick-tunnel URLs change on every restart (a Home Screen icon points at one origin). No service worker is used on purpose.
 - Everything was verified with synthetic streams only; real-world thresholds must be tuned from exported throws (Debug > Export).
@@ -221,3 +221,15 @@ the Lab / Trick Guide covers the screen, stops entirely under `prefers-reduced-m
 
 The Lab and Trick Guide use a static dark-charcoal backdrop that matches the asphalt; the guide's 3D stage keeps its blue.
 The bail state tints the asphalt red instead of replacing it.
+
+## v0.7.1 - full-bleed asphalt (no blue bars), imperial units
+
+- The royal-blue bars behind the iPhone status bar and Safari's bottom toolbar came from `html,body{background:#0a3a9a}`
+  (the theme-color meta and manifest were already charcoal `#232325`). html/body are now `#232325`, and the old blue
+  background of `.screen` was removed.
+- The asphalt layer is `position:fixed`, starts `env(safe-area-inset-top)` above the viewport and is
+  `100lvh + safe-area top + bottom` tall, so it runs under the status bar and behind Safari's translucent toolbar.
+  The tile is sized from the large viewport height. The main UI keeps its `env(safe-area-inset-*)` padding.
+  The Lab and Guide overlays are charcoal (`#1b1b1e`). `viewport-fit=cover` and `black-translucent` status bar were already set.
+- Measurements in user-facing text are imperial: "about 12 inches (1 ft)" instead of "30 cm" (Guide how-to, Lab verdict
+  placeholder, start message); README sensor-offset note "1.5 cm" -> "0.6 inch".

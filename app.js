@@ -137,7 +137,7 @@
     window.addEventListener('devicemotion', onMotion);
     window.addEventListener('deviceorientation', onOri);
     running = true; $('start').hidden = true; $('labBtn').hidden = false; document.dispatchEvent(new Event('sg-started')); $('trick').textContent = 'READY'; $('sub').textContent = 'lay it flat in your palm, screen up, nose (top) forward - then toss'; fit();
-    msg('Toss it ~30+ cm and catch it screen-up. Keep a bed or sofa below!');
+    msg('Toss it ~12+ inches (1 ft) and catch it screen-up. Keep a bed or sofa below!');
     try { if (navigator.wakeLock) navigator.wakeLock.request('screen').then(w => { wake = w; }).catch(() => {}); } catch (e) { /* ignore */ }
     setTimeout(() => { if (evCount === 0) { $('start').hidden = false; $('start').textContent = 'RETRY'; msg('No motion data arriving. On a desktop use Debug > Simulate. On iPhone: Settings > Safari > Motion & Orientation Access, then reload.'); } }, 2000);
   }

@@ -196,7 +196,12 @@
     const doc = g.document, root = doc.getElementById('road');
     if (!root) return null;
     const reduced = g.matchMedia && g.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const vw = doc.documentElement.clientWidth || 390, vh = doc.documentElement.clientHeight || 844;
+    const vw = doc.documentElement.clientWidth || 390;
+    // large viewport height (Safari toolbars collapsed) so the tile is never shorter than the road layer
+    let lvh = 0;
+    try { const probe = doc.createElement('div'); probe.style.cssText = 'position:fixed;top:0;left:0;width:0;height:100lvh;visibility:hidden;pointer-events:none';
+      doc.body.appendChild(probe); lvh = probe.getBoundingClientRect().height; probe.remove(); } catch (e) { /* ignore */ }
+    const vh = Math.max(doc.documentElement.clientHeight || 0, g.innerHeight || 0, lvh || 0) || 844;
     // texture resolution: 1.5 device px per CSS px keeps the grain crisp on retina phones without a heavy tile
     const dpr = Math.min(g.devicePixelRatio || 1, 1.5);
     const tileH = Math.max(vh * 1.6, 1100);          // taller than the screen so the pattern repeats less often

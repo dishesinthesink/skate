@@ -150,7 +150,7 @@
   function howTo(trick) {
     const e = G.expects(cfg), steps = G.describe(trick, cfg), r = G.rotationFor(trick, cfg);
     const grip = 'Lay the phone flat on your open palm, <b>screen up</b>, <b>orange top edge pointing away</b> from you (blue edge on your right). Fingers loose, thumb off the screen. Do it over a bed or sofa.';
-    const toss = 'Toss it about 30 cm straight up. The game needs at least <b>' + e.minAirMs + ' ms</b> in the air (|a| under ' + e.freeFallBelowG + ' g) and a spin faster than <b>' + e.spinFasterThanDps + '\u00B0/s</b>.';
+    const toss = 'Toss it about 12 inches (1 ft) straight up. The game needs at least <b>' + e.minAirMs + ' ms</b> in the air (|a| under ' + e.freeFallBelowG + ' g) and a spin faster than <b>' + e.spinFasterThanDps + '\u00B0/s</b>.';
     const flick = steps.map(s => esc(s.text)).join('<br>');
     const catchTxt = 'Catch it <b>screen-up</b> with a soft hand (within ' + e.screenUpWithinDeg + '\u00B0; a clean landing is under ' + e.cleanLandingTiltDeg + '\u00B0 of tilt and within ' + e.cleanLandingYawDeg + '\u00B0 of a whole half-turn).';
     const counts = (trick.flip ? 'Each flip counts from <b>' + e.flipCountsFromDeg + '\u00B0</b> of roll. ' : '') + (trick.shove ? 'Each 180 counts from <b>' + e.shoveCountsFromDeg + '\u00B0</b> of spin. ' : '');

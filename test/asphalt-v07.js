@@ -13,5 +13,5 @@ check('respects prefers-reduced-motion', /prefers-reduced-motion: reduce/.test(j
 check('bail state tints the asphalt instead of replacing it', /\.screen\.bail::before/.test(css));
 check('tile texture is seamless vertically: blur wraps in y', /\(\(k % H\) \+ H\) % H/.test(js));
 check('dashes: integer number of dash periods per tile', /Math\.round\(H \/ period\)/.test(js));
-check('version 0.7', /SG\.VERSION = '0\.7'/.test(rd('src/config.js')));
+check('version 0.7.x', /SG\.VERSION = '0\.7(\.\d+)?'/.test(rd('src/config.js')));
 console.log(pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
