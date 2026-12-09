@@ -164,17 +164,22 @@
     howTo(trick); $('guideList').hidden = true; $('guideDetail').hidden = false; $('guide').scrollTop = 0; $('guideBackBtn').textContent = '\u2190 All tricks';
     resize(); st.last = 0; cancelAnimationFrame(st.raf); st.raf = requestAnimationFrame(frame); render();
   }
-  function showList() { st.id = null; cancelAnimationFrame(st.raf); $('guideDetail').hidden = true; $('guideList').hidden = false; $('guideBackBtn').textContent = '\u2190 Game'; $('guide').scrollTop = 0; }
-  function open(id) { $('guide').hidden = false; document.body.classList.add('inguide'); if (id && G.find(id)) showTrick(id); else showList(); }
-  function close() { showList(); $('guide').hidden = true; document.body.classList.remove('inguide'); }
+  let pendingId = null;
+  function updateBackLabel() { const under = SG.nav.stack().filter(n => n !== 'guide'); $('guideBackBtn').textContent = under[under.length - 1] === 'lab' ? '\u2190 Lab' : '\u2190 Game'; }
+  function showList() { st.id = null; cancelAnimationFrame(st.raf); $('guideDetail').hidden = true; $('guideList').hidden = false; updateBackLabel(); $('guide').scrollTop = 0; }
+  function showGuide(id) { $('guide').hidden = false; document.body.classList.add('inguide'); if (id && G.find(id)) showTrick(id); else showList(); }
+  function hideGuide() { showList(); $('guide').hidden = true; document.body.classList.remove('inguide'); }
+  function open(id) { pendingId = id || null; if (SG.nav.stack().indexOf('guide') >= 0) { if (pendingId) showTrick(pendingId); return; } SG.nav.push('guide'); }
+  function close() { if (SG.nav.stack().indexOf('guide') >= 0) SG.nav.closeTop(); else hideGuide(); }
   function step(dir) { const i = G.tricks.findIndex(t => t.id === st.id), n = G.tricks.length; showTrick(G.tricks[(i + dir + n) % n].id); }
 
   // ---------- init ----------
   phoneEl = $('gPhone'); worldEl = $('gWorld'); shadowEl = $('gShadow'); canvas = $('gCanvas'); ctx = canvas.getContext('2d');
   buildPhone(); buildList();
+  SG.nav.register('guide', { show: () => showGuide(pendingId), hide: hideGuide });
   $('guideBtn').addEventListener('click', () => open());
   const lb = $('labGuide'); if (lb) lb.addEventListener('click', () => open());
-  $('guideBackBtn').addEventListener('click', () => { if (st.id) showList(); else close(); });
+  $('guideBackBtn').addEventListener('click', () => { if (st.id) showList(); else close(); });   // detail -> list; list -> the screen underneath (Lab or Game)
   $('gPrev').addEventListener('click', () => step(-1)); $('gNext').addEventListener('click', () => step(1));
   $('gPlay').addEventListener('click', () => { st.playing = !st.playing; $('gPlay').textContent = st.playing ? 'Pause' : 'Play'; });
   $('gSlow').addEventListener('click', () => { st.slow = !st.slow; $('gSlow').classList.toggle('on', st.slow); $('gSlow').textContent = st.slow ? 'Slow-mo ON (0.25\u00D7)' : 'Slow-mo'; });

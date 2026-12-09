@@ -15,16 +15,20 @@
   const sgn = x => (x >= 0 ? '+' : '') + Math.round(x);
   const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 
-  function openLab() { $('lab').hidden = false; document.body.classList.add('inlab'); $('labVer').textContent = 'v' + SG.VERSION; $('labStance').value = cfg.stance; updateStartBtn(); showLearned(); }
-  function closeLab() { $('lab').hidden = true; document.body.classList.remove('inlab'); if (location.hash === '#lab') history.replaceState(null, '', location.pathname + location.search.replace(/[?&]lab\b/, '')); }
+  function showLab() { $('lab').hidden = false; document.body.classList.add('inlab'); $('labVer').textContent = 'v' + SG.VERSION; $('labStance').value = cfg.stance; updateStartBtn(); showLearned(); }
+  function hideLab() { $('lab').hidden = true; document.body.classList.remove('inlab'); }
+  // v0.7.3: open / close go through SG.nav so the browser back gesture and the back button share one history stack
+  function openLab() { SG.nav.push('lab'); }
+  function closeLab() { if (SG.nav.stack().indexOf('lab') >= 0) SG.nav.closeTop(); else hideLab(); }
   function updateStartBtn() { $('labStart').hidden = App.isRunning(); }
 
   $('labBtn').addEventListener('click', () => { openLab(); if (!App.isRunning()) App.start(); });
-  $('labBack').addEventListener('click', closeLab);
+  $('labBack').addEventListener('click', () => SG.nav.toGame());   // "<- Game": always back to the main game, even if the Guide is above
   $('labStart').addEventListener('click', () => { App.start(); });
   document.addEventListener('sg-started', () => { updateStartBtn(); $('labMsg').textContent = 'Motion is live. Toss the phone like a kickflip.'; });
   document.addEventListener('sg-start-failed', () => { $('labMsg').textContent = 'Motion permission was denied. Quit Safari fully, reopen, tap START and choose Allow (or Settings > Safari > Motion & Orientation Access).'; });
   setInterval(() => { const m = document.getElementById('msg'); if (!$('lab').hidden && !App.isRunning() && m && m.textContent) $('labMsg').textContent = m.textContent; }, 600);
+  SG.nav.register('lab', { show: showLab, hide: hideLab });
   if (/[?&]lab\b/.test(location.search) || location.hash === '#lab') openLab();
   window.addEventListener('hashchange', () => { if (location.hash === '#lab') openLab(); });
 

@@ -3,16 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>SkatePhone Toss v0.7.2</title>
+<title>SkatePhone Toss v0.7.3</title>
 <meta name="theme-color" content="#232325">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Toss Skate">
-<link rel="manifest" href="manifest.webmanifest?v=0.7.2">
+<link rel="manifest" href="manifest.webmanifest?v=0.7.3">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="style.css?v=0.7.2">
+<link rel="stylesheet" href="style.css?v=0.7.3">
 </head>
 <body>
 <div id="road" class="road" aria-hidden="true"><div class="road-track"><div class="road-tile"></div><div class="road-tile"></div></div><div class="road-shade"></div></div>
@@ -20,7 +20,7 @@
   <header>
     <div class="stat"><span id="score">0</span><small>score</small></div>
     <div class="stat"><span id="streak">0</span><small>streak</small></div>
-    <div id="ver" class="ver">v0.7.2</div>
+    <div id="ver" class="ver">v0.7.3</div>
     <button id="gear" aria-label="debug">&#9881;</button>
   </header>
 
@@ -71,7 +71,7 @@
 </main>
 
 <section id="lab" class="lab" hidden>
-  <div class="labhead"><button id="labBack">&larr; Game</button><div class="labtitle">KICKFLIP LAB <span id="labVer" class="ver"></span></div><button id="labGuide" class="labguide">Trick Guide</button></div>
+  <div class="labhead stickyhead"><button id="labBack">&larr; Game</button><div class="labtitle">KICKFLIP LAB <span id="labVer" class="ver"></span></div><button id="labGuide" class="labguide">Trick Guide</button></div>
   <div id="labMsg" class="labmsg">Tap START, allow motion access, then toss the phone like a kickflip.</div>
   <button id="labStart" class="start">START</button>
 
@@ -105,11 +105,11 @@
     <div class="row"><button id="copyData">Copy data as text</button><button id="sendAll">Send data (share file)</button><button id="sendTrim">Share trimmed</button></div>
     <div id="sendOut" class="mono">Every detected throw / spin keeps its raw motion (0.5 s before take-off to 0.8 s after the catch) for the whole session, saved on this phone. Upload sends all of it.</div>
   </div>
-  <div class="foot">Kickflip Lab v0.7.2</div>
+  <div class="foot">Kickflip Lab v0.7.3</div>
 </section>
 
 <section id="guide" class="guide" hidden>
-  <div class="labhead"><button id="guideBackBtn">&larr; Game</button><div class="labtitle">TRICK GUIDE</div></div>
+  <div class="labhead stickyhead"><button id="guideBackBtn">&larr; Game</button><div class="labtitle">TRICK GUIDE</div></div>
   <div id="guideList" class="guidegrid"></div>
   <div id="guideDetail" hidden>
     <div class="gtop"><button id="gPrev" aria-label="previous trick">&lsaquo;</button><div class="gtitle"><div id="gName" class="gname"></div><div id="gDiff" class="gdiff"></div></div><button id="gNext" aria-label="next trick">&rsaquo;</button></div>
@@ -133,17 +133,18 @@
   </div>
 </section>
 
-<script src="src/config.js?v=0.7.2"></script>
-<script src="src/classifier.js?v=0.7.2"></script>
-<script src="src/engine.js?v=0.7.2"></script>
-<script src="src/guide.js?v=0.7.2"></script>
-<script src="src/synth.js?v=0.7.2"></script>
-<script src="src/recorder.js?v=0.7.2"></script>
-<script src="src/session.js?v=0.7.2"></script>
-<script src="src/persist.js?v=0.7.2"></script>
-<script src="app.js?v=0.7.2"></script>
-<script src="src/asphalt.js?v=0.7.2"></script>
-<script src="lab.js?v=0.7.2"></script>
-<script src="guide-ui.js?v=0.7.2"></script>
+<script src="src/config.js?v=0.7.3"></script>
+<script src="src/classifier.js?v=0.7.3"></script>
+<script src="src/engine.js?v=0.7.3"></script>
+<script src="src/guide.js?v=0.7.3"></script>
+<script src="src/synth.js?v=0.7.3"></script>
+<script src="src/recorder.js?v=0.7.3"></script>
+<script src="src/session.js?v=0.7.3"></script>
+<script src="src/persist.js?v=0.7.3"></script>
+<script src="app.js?v=0.7.3"></script>
+<script src="src/asphalt.js?v=0.7.3"></script>
+<script src="src/nav.js?v=0.7.3"></script>
+<script src="lab.js?v=0.7.3"></script>
+<script src="guide-ui.js?v=0.7.3"></script>
 </body>
 </html>

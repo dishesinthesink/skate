@@ -242,3 +242,15 @@ have a few percent off-axis. The tumble rule now applies to both roll directions
 >= 33 % / >= 250 deg is **360 Flip** (kickflip direction) or **Laser Flip** (heelflip direction). Flip sign separates the pair
 cleanly (all Laser throws negative, all 360 throws positive). Fixture: `test/fixtures/dillon-laserflip-v072.json`,
 test: `test/laserflip-v072.js`. Pure Double Heelflip is untouched, but there is no real pure double-heelflip data to verify it.
+
+## v0.7.3 - Lab / Guide: getting back to the game
+
+Bug: in the Lab (a long scrolling page) the "← Game" header scrolled away with the content, so after scrolling down there was
+no visible way back to the main game. Fix:
+- The Lab and Trick Guide headers (with their back button) are now `position: sticky` at the top, padded by
+  `env(safe-area-inset-top)`, with a 44 px minimum tap target, so the back button is always on screen.
+- New `src/nav.js`: the open overlays form a stack and each gets one browser-history entry. The back buttons and the browser
+  back gesture / iPhone back-swipe go through the same stack: Lab "← Game" always returns to the main game; the Guide's back
+  returns to the Lab if it was opened from the Lab (it is labelled "← Lab" then), otherwise to the game; from a trick's detail
+  page it first returns to the trick list.
+- Test: `test/nav-v073.js`.

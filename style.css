@@ -178,3 +178,9 @@ header{display:flex;align-items:flex-end;gap:22px;padding:10px 4px 0}
 .history li{background:rgba(0,0,0,.5)}
 #gear{background:rgba(0,0,0,.45)}
 .ver{text-shadow:0 1px 3px rgba(0,0,0,.8)}
+
+/* ---------- v0.7.3: the Lab / Guide header (with the back button) stays on screen while the overlay is scrolled ---------- */
+.lab,.guide{padding-top:0}
+.stickyhead{position:sticky;top:0;z-index:6;margin:0 -14px 8px;padding:calc(env(safe-area-inset-top, 0px) + 10px) 14px 10px;
+  background:rgba(24,24,27,.94);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:0 1px 0 rgba(255,255,255,.08),0 6px 14px rgba(0,0,0,.35)}
+.stickyhead button{min-height:44px;min-width:64px}
