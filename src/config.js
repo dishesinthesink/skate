@@ -115,7 +115,7 @@
 
   SG.TRICK_NAMES = SG.DEFAULT_CONFIG.rules.map(r => r.name).concat(['540 Kickflip', '540 Shove-It', '720 Heelflip', 'Impossible', 'BAILED']);
 
-  SG.VERSION = '0.7.8';
+  SG.VERSION = '0.7.9';
   SG.CAL_KEY = 'skatephone.cal.v2';   // v2: axis mapping fixed; v1 learned values are discarded
 
   const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));

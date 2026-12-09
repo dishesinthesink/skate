@@ -3,30 +3,34 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>SkatePhone Toss v0.7.8</title>
+<title>SkatePhone Toss v0.7.9</title>
 <meta name="theme-color" content="#232325">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Toss Skate">
-<link rel="manifest" href="manifest.webmanifest?v=0.7.8">
+<link rel="manifest" href="manifest.webmanifest?v=0.7.9">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="style.css?v=0.7.8">
+<link rel="stylesheet" href="style.css?v=0.7.9">
 </head>
 <body>
 <div id="road" class="road" aria-hidden="true"><div class="road-track"><div class="road-tile"></div><div class="road-tile"></div></div><div class="road-shade"></div></div>
+<!-- v0.7.9: top-down deck (wood + grip tape only, from the approved mockup 5) - sits between the asphalt and the main screen, so the
+     trick text, points and messages always paint on top. Static: drawn once. -->
+<div id="deckLayer" class="decklayer" aria-hidden="true"><img id="deckImg" class="deckimg" alt="" draggable="false"></div>
 <main id="screen" class="screen idle">
   <header>
     <div class="stat"><span id="score">0</span><small>score</small></div>
     <div class="stat"><span id="streak">0</span><small>streak</small></div>
-    <div id="ver" class="ver">v0.7.8</div>
+    <div id="ver" class="ver">v0.7.9</div>
     <button id="guideBtn" class="guidetag" aria-label="open the Trick Guide"><span>GUIDE</span></button>
     <button id="labBtn" class="labtag" aria-label="open the Kickflip Lab"><span>LAB</span></button>
     <button id="gear" aria-label="debug">&#9881;</button>
   </header>
 
   <section class="stage">
+    <button id="boardToggle" class="boardtoggle" type="button" aria-pressed="true" aria-label="show or hide the skateboard deck"><span class="sw" aria-hidden="true"></span><span class="lbl">BOARD ON</span></button>
     <div id="nose" class="nose">&#9650;</div>
     <div id="trick" class="trick">TOSS<br>IT</div>
     <div id="sub" class="sub">flat in your palm, screen up</div>
@@ -52,6 +56,9 @@
         <div id="flatResult" class="fc-result"></div>
         <div class="row"><button id="flatRetry" hidden>Try again</button><button id="flatCancel">Cancel</button></div>
       </div>
+    </section>
+    <section class="boardset">
+      <div class="row"><b>Skateboard deck on main screen</b> <button id="boardSetToggle" class="boardtoggle inset" type="button" aria-pressed="true" aria-label="show or hide the skateboard deck"><span class="sw" aria-hidden="true"></span><span class="lbl">BOARD ON</span></button></div>
     </section>
     <div class="row"><b>Live</b> <span id="live">-</span></div>
     <div class="row"><b>Last</b> <span id="last">no throw yet</span></div>
@@ -119,7 +126,7 @@
     <div class="row"><button id="copyData">Copy data as text</button><button id="sendAll">Send data (share file)</button><button id="sendTrim">Share trimmed</button></div>
     <div id="sendOut" class="mono">Every detected throw / spin keeps its raw motion (0.5 s before take-off to 0.8 s after the catch) for the whole session, saved on this phone. Upload sends all of it.</div>
   </div>
-  <div class="foot">Kickflip Lab v0.7.8</div>
+  <div class="foot">Kickflip Lab v0.7.9</div>
 </section>
 
 <section id="guide" class="guide" hidden>
@@ -147,20 +154,22 @@
   </div>
 </section>
 
-<script src="src/config.js?v=0.7.8"></script>
-<script src="src/classifier.js?v=0.7.8"></script>
-<script src="src/flatcal.js?v=0.7.8"></script>
-<script src="src/engine.js?v=0.7.8"></script>
-<script src="src/guide.js?v=0.7.8"></script>
-<script src="src/synth.js?v=0.7.8"></script>
-<script src="src/recorder.js?v=0.7.8"></script>
-<script src="src/session.js?v=0.7.8"></script>
-<script src="src/persist.js?v=0.7.8"></script>
-<script src="app.js?v=0.7.8"></script>
-<script src="src/asphalt.js?v=0.7.8"></script>
-<script src="src/nav.js?v=0.7.8"></script>
-<script src="lab.js?v=0.7.8"></script>
-<script src="guide-ui.js?v=0.7.8"></script>
-<script src="flatcal-ui.js?v=0.7.8"></script>
+<script src="src/config.js?v=0.7.9"></script>
+<script src="src/classifier.js?v=0.7.9"></script>
+<script src="src/flatcal.js?v=0.7.9"></script>
+<script src="src/engine.js?v=0.7.9"></script>
+<script src="src/guide.js?v=0.7.9"></script>
+<script src="src/synth.js?v=0.7.9"></script>
+<script src="src/recorder.js?v=0.7.9"></script>
+<script src="src/session.js?v=0.7.9"></script>
+<script src="src/persist.js?v=0.7.9"></script>
+<script src="app.js?v=0.7.9"></script>
+<script src="src/asphalt.js?v=0.7.9"></script>
+<script src="src/board.js?v=0.7.9"></script>
+<script src="board-ui.js?v=0.7.9"></script>
+<script src="src/nav.js?v=0.7.9"></script>
+<script src="lab.js?v=0.7.9"></script>
+<script src="guide-ui.js?v=0.7.9"></script>
+<script src="flatcal-ui.js?v=0.7.9"></script>
 </body>
 </html>

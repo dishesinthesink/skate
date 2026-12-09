@@ -70,6 +70,6 @@ function setup(running) {
   check('before Start (no session): toss window does not block a deliberate tap', s.opened.length === 1);
 }
 check('app.js announces confirmed "in the air" for the guard', /onAirShown\(\) \{[^}]*sg-air-shown/.test(app));
-check('version 0.7.8', /SG\.VERSION = '0\.7\.8'/.test(rd('src/config.js')));
+check('version 0.7.8 or later', (() => { const m = /SG\.VERSION = '(\d+)\.(\d+)\.(\d+)'/.exec(rd('src/config.js')); if (!m) return false; const [a, b, c] = m.slice(1).map(Number); return a > 0 || b > 7 || (b === 7 && c >= 8); })());
 
 console.log(pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);

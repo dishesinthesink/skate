@@ -334,3 +334,15 @@ Dillon: "make the trick guide banner smaller so there's a less likely chance of 
     hook throwing cannot skip it.
 - The Lab's own "Trick Guide" button in the Lab header is unchanged.
 Test: `test/guidetag-v078.js`.
+
+## v0.7.9 - Top-down skateboard deck on the main screen + "Board on/off" toggle
+- The approved deck-only board from mockup 5 (wood deck + grip tape, no wheels / trucks / stickers) is centred on the main screen over the
+  scrolling asphalt. Game copy: `src/board.js` (exports `SG.deckBoard`; same art as `mockups/board.js`, grip texture at S = 4 instead of up to 7).
+  Mockups keep their own `mockups/board.js`.
+- Layer order: asphalt < deck < main screen, so the trick text, sub-line, points message, START and history always paint on top of the board.
+- Static: `board-ui.js` rasterises the SVG once into a PNG at the on-screen pixel size (shown in an `<img>`); nothing redraws it per frame.
+- "Board on/off" switch: small toggle top-left of the stage under the score, mirrored in Settings ("Skateboard deck on main screen").
+  Saved in localStorage `skatephone.board.v1` (`on` / `off`, default on). Taps use the same deliberate-tap guard as the GUIDE tag
+  (< 600 ms, < 12 px; while running, ignored within 1.5 s of a toss / catch / spin or while the engine tracks a toss).
+- Detection, Lab, Guide, Settings recalibration and the top bar are unchanged.
+Test: `test/board-v079.js`.
