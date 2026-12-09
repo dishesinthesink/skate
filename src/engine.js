@@ -36,6 +36,49 @@
     const k2 = deriv(mid, w);
     p.psi += k2.psi * h; p.th += k2.th * h; p.ph += k2.ph * h;
   }
+
+  // v0.7.5: pole-free orientation tracking. The Euler ODE above has a coordinate singularity when the board's long axis
+  // points straight up/down (|theta| ~ 90 deg). Dillon's varial throws swing the nose up through that pole, and the ODE
+  // (clamped) then ends in one of two equivalent-looking branches (flip 377 / yaw -147  OR  flip 210 / yaw +37, pitch ~183),
+  // so the same toss read Varial Kickflip or "Ollie". We also integrate the rotation MATRIX (no singularity) and take yaw and
+  // roll from its z-x-y decomposition, unwrapped every <= 1.5 deg of rotation. A pole pass makes yaw and roll jump ~180 deg
+  // together; the pair is kept consistent (phi + sin(theta) psi is continuous).
+  const mmul = (A, B) => [0, 1, 2].map(i => [0, 1, 2].map(j => A[i][0] * B[0][j] + A[i][1] * B[1][j] + A[i][2] * B[2][j]));
+  function expm(w, dt) {
+    const th = Math.hypot(w[0], w[1], w[2]) * dt;
+    if (th < 1e-12) return [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+    const k = [w[0] * dt / th, w[1] * dt / th, w[2] * dt / th], c = Math.cos(th), s = Math.sin(th), C = 1 - c;
+    return [[c + k[0] * k[0] * C, k[0] * k[1] * C - k[2] * s, k[0] * k[2] * C + k[1] * s],
+            [k[1] * k[0] * C + k[2] * s, c + k[1] * k[1] * C, k[1] * k[2] * C - k[0] * s],
+            [k[2] * k[0] * C - k[1] * s, k[2] * k[1] * C + k[0] * s, c + k[2] * k[2] * C]];
+  }
+  function zxy(R) {   // R = Rz(psi) Rx(theta) Ry(phi)
+    return { th: Math.asin(Math.max(-1, Math.min(1, R[2][1]))), psi: Math.atan2(-R[0][1], R[1][1]), phi: Math.atan2(-R[2][0], R[2][2]) };
+  }
+  const wrapPi = d => { while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; };
+  function mInit(th0, ph0) {
+    const cx = Math.cos(th0), sx = Math.sin(th0), cy = Math.cos(ph0), sy = Math.sin(ph0);
+    const R = mmul([[1, 0, 0], [0, cx, -sx], [0, sx, cx]], [[cy, 0, sy], [0, 1, 0], [-sy, 0, cy]]);
+    const c = zxy(R);
+    return { R, last: c, psi: 0, phi: ph0, th: c.th, steps: 0, jumps: 0, maxTh: Math.abs(c.th), poleSign: c.th >= 0 ? 1 : -1 };
+  }
+  function mAdvance(m, w, h) {
+    m.R = mmul(m.R, expm(w, h));
+    if ((++m.steps & 63) === 0) {   // keep R orthonormal (cheap Gram-Schmidt on rows)
+      const R = m.R; const n = v => Math.hypot(v[0], v[1], v[2]);
+      let a = R[0], b = R[1]; let na = n(a); a = a.map(v => v / na);
+      const d = a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; b = b.map((v, i) => v - d * a[i]); const nb = n(b); b = b.map(v => v / nb);
+      m.R = [a, b, [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]];
+    }
+    const c = zxy(m.R);
+    let dp = wrapPi(c.psi - m.last.psi), df = wrapPi(c.phi - m.last.phi);
+    if (Math.abs(dp) > 2.2 && Math.abs(df) > 2.2) {          // pole pass: roll jump is tied to the yaw jump
+      m.jumps++; const sn = Math.sin((c.th + m.last.th) / 2) >= 0 ? 1 : -1; df = -sn * dp;
+    }
+    m.psi += dp; m.phi += df; m.th = c.th; m.last = c;
+    if (Math.abs(c.th) > m.maxTh) { m.maxTh = Math.abs(c.th); m.poleSign = c.th >= 0 ? 1 : -1; }
+  }
+  function mCopy(m) { return { R: m.R.map(r => r.slice()), last: Object.assign({}, m.last), psi: m.psi, phi: m.phi, th: m.th, steps: m.steps, jumps: m.jumps, maxTh: m.maxTh, poleSign: m.poleSign }; }
   const mean3 = (arr) => { let s = [0, 0, 0]; arr.forEach(q => { s[0] += q.a[0]; s[1] += q.a[1]; s[2] += q.a[2]; }); return [s[0] / arr.length, s[1] / arr.length, s[2] / arr.length]; };
   const angleBetween = (p, q) => { const d = (p[0] * q[0] + p[1] * q[1] + p[2] * q[2]) / (hyp(p) * hyp(q) || 1); return Math.acos(Math.max(-1, Math.min(1, d))) * R2D; };
 
@@ -148,7 +191,7 @@
     }
     _newState(up) {
       const th0 = Math.asin(Math.max(-1, Math.min(1, up[1]))), ph0 = Math.atan2(-up[0], up[2]);
-      return { p: { psi: 0, th: th0, ph: ph0 }, th0, ph0, nA: 0, nB: 0, nG: 0, peakW: 0, pk: [0, 0, 0], clip: 0, gaps: 0, pT: 0, pY: 0, pAll: 0 };
+      return { p: { psi: 0, th: th0, ph: ph0 }, m: mInit(th0, ph0), th0, ph0, nA: 0, nB: 0, nG: 0, peakW: 0, pk: [0, 0, 0], clip: 0, gaps: 0, pT: 0, pY: 0, pAll: 0 };
     }
     _integrate(s0, s1, st) {
       const d = this.cfg.detect;
@@ -175,10 +218,27 @@
         const f = (i + 0.5) / n;
         advance(st.p, [w0[0] + (w1[0] - w0[0]) * f, w0[1] + (w1[1] - w0[1]) * f, w0[2] + (w1[2] - w0[2]) * f], h);
       }
+      { const nm = Math.max(1, Math.ceil(wmax * dt / (1.5 * D2R))), hm = dt / nm;
+        for (let i = 0; i < nm; i++) { const f = (i + 0.5) / nm; mAdvance(st.m, [w0[0] + (w1[0] - w0[0]) * f, w0[1] + (w1[1] - w0[1]) * f, w0[2] + (w1[2] - w0[2]) * f], hm); } }
     }
-    _copy(st) { return { p: Object.assign({}, st.p), th0: st.th0, ph0: st.ph0, nA: st.nA, nB: st.nB, nG: st.nG, peakW: st.peakW, pk: st.pk.slice(), clip: st.clip, gaps: st.gaps, pT: st.pT, pY: st.pY, pAll: st.pAll }; }
+    _copy(st) { return { p: Object.assign({}, st.p), m: mCopy(st.m), th0: st.th0, ph0: st.ph0, nA: st.nA, nB: st.nB, nG: st.nG, peakW: st.peakW, pk: st.pk.slice(), clip: st.clip, gaps: st.gaps, pT: st.pT, pY: st.pY, pAll: st.pAll }; }
     _measureOf(st) {
-      return { yawDeg: st.p.psi * R2D, flipDeg: (st.p.ph - st.ph0) * R2D, pitchDeg: (st.p.th - st.th0) * R2D,
+      // v0.7.5: yaw / roll from the pole-free matrix track; pitch from the ODE unless the ODE is on the far side of the pole
+      // (then it disagrees with the matrix pitch) - in that case report the matrix pitch.
+      const m = st.m, pitchOde = (st.p.th - st.th0), pitchMat = m.th - st.th0;
+      // When the long axis swings up near vertical (|theta| > 70 deg) yaw and roll are only defined together: (psi, phi) and
+      // (psi -/+ 360, phi +/- 360) are the same motion, and which one the integrator lands on depends on which side of the pole the
+      // nose passed. Resolve it with the plain beta (long-axis) sum, which has no pole problem: the roll should have beta's sign
+      // and about 1.5x its size (the tilted board spreads the roll over two axes).
+      let yawR = m.psi, rollR = m.phi - st.ph0, resolved = 0;
+      if (m.maxTh > 70 * D2R && Math.abs(st.nB) >= 150 && Math.abs(rollR * R2D) < 200) {
+        // the matrix landed on the "no roll" winding although beta says there was one: try the tied winding (one roll further)
+        const sig = m.poleSign, k = st.nB > 0 ? 1 : -1;
+        const y = m.psi - 2 * Math.PI * k * sig, f = rollR + 2 * Math.PI * k;
+        if (Math.abs(y * R2D) <= 200 && Math.abs(f * R2D) >= 250 && Math.abs(f * R2D) <= 500) { yawR = y; rollR = f; resolved = k; }
+      }
+      const pitch = Math.abs(wrapPi(pitchOde - pitchMat)) < 30 * D2R ? pitchOde : pitchMat;
+      return { yawDeg: yawR * R2D, flipDeg: rollR * R2D, pitchDeg: pitch * R2D,
         peakW: st.peakW, peakAlpha: st.pk[0], peakBeta: st.pk[1], peakGamma: st.pk[2], clipped: st.clip, gaps: st.gaps,
         naive: { alpha: st.nA, beta: st.nB, gamma: st.nG },
         tumbleDeg: st.pT, rollPathDeg: st.pY, pathDeg: st.pAll, tumbleFrac: st.pAll > 0 ? st.pT / st.pAll : 0, startTiltDeg: { pitch: st.th0 * R2D, roll: st.ph0 * R2D } };

@@ -264,3 +264,23 @@ sit at 43-62 % / 271-454 deg off-axis, so the 33 % / 250 deg cut separates the t
 The 10 other throws (rolls of -540..-570, one -930) were under- or over-rotated and are correctly BAILED.
 Fixture: `test/fixtures/dillon-doubleheel-v074.json`, test: `test/doubleheel-v074.js` (also asserts the gap against the laser
 and 360 fixtures). The nav test now accepts any 0.7.x version.
+
+## v0.7.5 - Varial Kickflip: pole-free yaw / roll
+
+Dillon's varial session (`upload-varialkick-1.json`, 122 throws, dropdown "Varial Kickflip") showed the same toss reading as Varial
+Kickflip, Varial Heelflip, "Ollie" (flip +/-205, yaw +36, pitch ~190), Frontside Pop Shove-It or even 360 Flip. Root cause:
+the varial swings the board's nose up through vertical (|pitch| ~ 90 deg), the singular point of the Euler (yaw, pitch, roll)
+integrator in `engine.js` (the old code only clamped `cos(theta)`). There yaw and roll are only defined together, and the
+integrator landed in one of two equivalent representations (flip 377 / yaw -147 / pitch -13, or flip 210 / yaw +37 / pitch 183).
+38 of the 122 throws ended in the wrong one, and every one of them had a nearly identical gyro trace.
+Fix:
+- The engine now also integrates the rotation **matrix** (no singularity) in <= 1.5 deg sub-steps and takes yaw and roll from its
+  z-x-y decomposition, unwrapped per sub-step. At a pole pass the yaw and roll jumps are tied (`phi + sin(theta) psi` is continuous).
+- The pitch still comes from the old ODE (it counts end-over-end rotations), unless the ODE is on the far side of the pole
+  (disagrees with the matrix pitch by > 30 deg); then the matrix pitch is reported.
+- If the track passed within 20 deg of the pole, ended on the "no roll" winding although the plain long-axis (beta) sum is >= 150 deg,
+  and the tied winding gives a 250-500 deg roll with |yaw| <= 200, that winding is used (varial vs. frontside pop shove-it are the
+  same orientation change; beta says there was a roll).
+- Result on the session: Varial Kickflip 19 -> 38, Varial Heelflip 7 -> 24, "Ollie" 39 -> 17 (replaying each throw window alone).
+  His last toss (flip 397, yaw -140) was already Varial Kickflip and still is.
+Fixture `test/fixtures/dillon-varialkick-v075.json`, test `test/varial-v075.js`.
