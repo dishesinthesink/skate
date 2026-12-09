@@ -293,3 +293,28 @@ button stack (TRICK GUIDE and START stay). A small dark "LAB" pill with a faint 
 text and the settings gear. Its tap target is 52 x 44 px (the pill itself is 40 x 26 px). It keeps the id `labBtn`, so it opens the Lab
 through `src/nav.js` exactly as before (and starts motion if the game has not started). `?lab` / `#lab` deep links are unchanged. Upload
 was already only inside the Lab. Test: `test/labtag-v076.js`.
+
+
+## v0.7.7 - Settings: "Recalibrate: flat & forward"
+
+New section at the top of the Settings panel (gear, top-right): **Phone position: flat & forward**.
+- Button **Recalibrate: flat & forward**. Tap -> (iOS) motion permission if not granted yet -> instructions ("Hold the phone flat in your
+  palm, screen up, top edge pointing straight away from you. Hold still.") -> countdown 3-2-1 -> capture 1.2 s of devicemotion.
+- Rejected if the phone moved (any gyro axis > 25 deg/s, or gravity direction wobble > 3 deg) or if the pose is more than 35 deg from
+  flat / screen-up (this also rejects screen-down). The user can tap Try again.
+- Saved in localStorage `skatephone.flatforward.v1`: averaged gravity reading (defines "flat"), the device-frame "up", the tilt from
+  screen-up, and a forward reference (device long axis +y = top edge = nose, levelled and projected horizontally, plus a
+  DeviceOrientation heading if the browser reports one). Stored calibrations that fail validation are ignored on load.
+- **Separate** from the Lab's "Guided calibration" (`skatephone.cal.v2`), which learns toss-detection thresholds. Neither reset touches
+  the other. Status line: "Calibrated <date, time>" or "Default", with a "Reset to default" link.
+
+What it changes in detection (only when a valid calibration exists):
+- **Landing tilt** (`Engine._tiltAfter`): the catch is compared with the calibrated flat gravity instead of the pre-toss gravity. So if
+  the phone was tilted / flipping in the hand just before the toss, that no longer skews the landing check, and a landing at the
+  calibrated flat pose counts as screen-up even when the pre-toss samples were missing (tilt was null before).
+- The trick rotation itself (flip / yaw / pitch integration, takeoff seed) is **not** changed: levelling the takeoff seed was tried and
+  changed 150+ rotation read-outs on Dillon's sessions, so it was dropped.
+- The forward reference is stored but not used by detection: the nose is the phone's top edge by construction, and browser heading on
+  iOS is relative (not compass) and not tied to the user.
+- Uncalibrated: byte-identical replay results on all datasets in `data/` (387 records incl. `previousSession`).
+Test: `test/flatcal-v077.js`.

@@ -191,3 +191,17 @@ header{display:flex;align-items:flex-end;gap:22px;padding:10px 4px 0}
 .labtag:active span{background:rgba(0,0,0,.65);border-color:rgba(255,122,26,.8)}
 /* the gear's old auto left margin is replaced by the LAB tag's, so the two sit together at the right */
 #gear{margin-left:0}
+
+/* ---- v0.7.7 Settings: phone position (flat & forward) calibration ---- */
+.flatcal{background:rgba(255,255,255,.06);border:1px solid rgba(127,227,255,.28);border-radius:14px;padding:10px 12px;margin:0 0 10px}
+.fc-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:15px}
+.fc-status{font-size:12px;font-weight:800;letter-spacing:.03em;color:#7fe3ff;white-space:nowrap}
+.fc-status.cal{color:#9dffb0}
+.debug .fc-btn{background:#1fb6d8;color:#04202b;font-weight:900;font-size:15px;padding:10px 14px}
+.debug .fc-link{background:none;color:#cfe8ff;text-decoration:underline;font-size:13px;padding:6px 4px}
+.fc-flow{margin-top:8px;padding:10px;border-radius:12px;background:rgba(0,0,0,.28);text-align:center}
+.fc-instr{margin:0 0 6px;font-size:14px;line-height:1.35}
+.fc-count{font-size:52px;font-weight:900;line-height:1.1;min-height:58px;color:#ffd166;font-variant-numeric:tabular-nums}
+.fc-count.small{font-size:22px;color:#7fe3ff}
+.fc-result{font-size:14px;margin:4px 0 2px;min-height:18px}
+.fc-result.ok{color:#9dffb0} .fc-result.bad{color:#ffb0b0}

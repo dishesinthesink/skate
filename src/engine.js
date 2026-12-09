@@ -189,6 +189,16 @@
       }
       return { up, preG };
     }
+    // v0.7.7: levelling rotation from the Settings "flat & forward" calibration (null when uncalibrated / invalid)
+    _level() {
+      const c = this.cfg.flatForward;
+      if (!c || !SG.flatCal) return null;
+      if (this._lvCache && this._lvCache.c === c) return this._lvCache.lv;
+      const lv = SG.flatCal.levelRotation(c);
+      this._lvCache = { c, lv };
+      return lv;
+    }
+
     _newState(up) {
       const th0 = Math.asin(Math.max(-1, Math.min(1, up[1]))), ph0 = Math.atan2(-up[0], up[2]);
       return { p: { psi: 0, th: th0, ph: ph0 }, m: mInit(th0, ph0), th0, ph0, nA: 0, nB: 0, nG: 0, peakW: 0, pk: [0, 0, 0], clip: 0, gaps: 0, pT: 0, pY: 0, pAll: 0 };
@@ -258,7 +268,13 @@
     }
     _tiltAfter(tEnd, preG) {
       const post = this.buf.filter(q => q.t >= tEnd + 100 && q.aG > 0.7 && q.aG < 1.3);
-      if (post.length < 2 || !preG) return null;
+      if (post.length < 2) return null;
+      const lv = this._level();
+      if (lv) {
+        // v0.7.7: landing tilt = how far the phone ended from the CALIBRATED flat pose (not from however it was held before the toss)
+        return angleBetween(lv.gravity, mean3(post));
+      }
+      if (!preG) return null;
       return angleBetween(preG, mean3(post));
     }
 
