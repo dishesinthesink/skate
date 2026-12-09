@@ -29,8 +29,8 @@ header.top .ver{font-family:'VT323',monospace;font-size:18px;opacity:.7}
 .nb small{display:block;font-family:'VT323',monospace;font-size:17px;letter-spacing:.06em;opacity:.8;margin-top:1px}
 .nb.guide{border-color:rgba(57,230,255,.75);box-shadow:0 0 16px rgba(57,230,255,.35), inset 0 0 18px rgba(57,230,255,.12);margin-bottom:14px;color:#dffaff}
 .nb.start{border-color:rgba(255,79,216,.8);box-shadow:0 0 18px rgba(255,79,216,.4), inset 0 0 18px rgba(255,79,216,.14);color:#ffe3f8}
-.bottom{padding-bottom:54px}
-.toggle{position:absolute;right:10px;bottom:2px;z-index:5;color:#fff}
+.bottom{padding-bottom:8px}
+.toggle{position:absolute;left:6px;right:auto;top:4px;z-index:5;color:#fff}
 .toggle .sw{background:rgba(10,10,20,.7);border:1px solid rgba(255,255,255,.3)}
 .toggle[aria-pressed="true"] .sw{background:#ff4fd8;border-color:#ff9bec;box-shadow:0 0 12px rgba(255,79,216,.7)}
 .toggle .lbl{font-family:'VT323',monospace;font-weight:400;font-size:19px;letter-spacing:.08em}

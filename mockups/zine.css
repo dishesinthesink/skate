@@ -34,8 +34,8 @@ header.top .ver{font-family:'Special Elite',monospace;color:#141414;opacity:.7}
 .cut small{display:block;font-family:'Special Elite',monospace;font-size:13px;letter-spacing:.02em;opacity:.85;margin-top:3px}
 .cut.guide{transform:rotate(-1deg);margin-bottom:14px}
 .cut.start{transform:rotate(.8deg);background:#e5322d;color:#fff;filter:drop-shadow(4px 5px 0 #141414)}
-.bottom{padding-bottom:54px}
-.toggle{position:absolute;right:10px;bottom:2px;z-index:5;color:#141414}
+.bottom{padding-bottom:8px}
+.toggle{position:absolute;left:6px;right:auto;top:4px;z-index:5;color:#141414}
 .toggle .sw{background:#cfc9ba;border:2px solid #141414;border-radius:2px}
 .toggle .sw::after{border-radius:1px;background:#141414;top:1px;left:1px}
 .toggle[aria-pressed="true"] .sw{background:#e5322d}

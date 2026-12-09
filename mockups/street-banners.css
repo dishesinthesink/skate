@@ -1,0 +1,10 @@
+/* 5 - STREET SPOT + the Zine's torn-paper "wavy" banner buttons, recoloured for the asphalt: cyan TRICK GUIDE, orange START */
+.cut{position:relative;display:block;width:100%;border:0;padding:17px 12px 18px;font-family:'Bangers',cursive;font-size:38px;letter-spacing:.06em;
+  clip-path:polygon(0 8%,3% 0,15% 6%,28% 1%,44% 7%,60% 0,75% 6%,90% 2%,100% 9%,99% 92%,96% 100%,80% 95%,64% 100%,47% 94%,30% 100%,14% 95%,2% 100%)}
+.cut small{display:block;font-family:'Permanent Marker',cursive;font-size:13px;letter-spacing:.02em;opacity:.85;margin-top:3px}
+.cut.guide{transform:rotate(-1deg);margin-bottom:14px;color:#08324f;
+  background:linear-gradient(180deg,#a6ecff,#6fd8f7);
+  filter:drop-shadow(4px 5px 0 rgba(0,0,0,.75))}
+.cut.start{transform:rotate(.8deg);color:#4a1c00;
+  background:linear-gradient(180deg,#ffb257,#ff8422);
+  filter:drop-shadow(4px 5px 0 rgba(0,0,0,.75))}

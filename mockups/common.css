@@ -23,7 +23,7 @@ header.top{display:flex;align-items:flex-end;gap:22px;padding:10px 4px 0}
 .labtag span{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;align-items:center;justify-content:center;width:40px;height:26px;border-radius:13px;background:rgba(0,0,0,.42);border:1px solid rgba(255,122,26,.45);color:rgba(255,255,255,.82);font-size:11px;font-weight:900;letter-spacing:.14em}
 #gear{background:rgba(0,0,0,.45);border:0;color:#fff;font-size:24px;border-radius:12px;width:44px;height:44px}
 .stage{position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
-.board{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);height:min(100%, 470px);aspect-ratio:300/800;transition:opacity .3s,transform .35s}
+.board{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);height:min(100%, 530px);aspect-ratio:440/800;transition:opacity .3s,transform .35s}
 .board .board-svg{width:100%;height:100%;display:block}
 body.board-off .board{opacity:0;transform:translate(-50%,-50%) scale(.92)}
 .overlay{position:relative;z-index:3;text-align:center;pointer-events:none}
@@ -37,3 +37,5 @@ button{font-family:inherit;cursor:pointer}
 .toggle[aria-pressed="false"] .sw::after{transform:translateX(0)}
 .toggle .lbl{font-size:12px;font-weight:800;letter-spacing:.1em}
 @font-face{font-family:'Fredoka';src:url('fonts/Fredoka.woff2') format('woff2');font-weight:300 700;font-display:swap}
+/* board toggle: moved out of the bottom stack into the gap between the board and the buttons (left), so the board gets the height */
+.toggle{position:absolute;left:6px;top:4px;z-index:6}

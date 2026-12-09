@@ -21,8 +21,8 @@ header.top .ver{font-family:'Fredoka',sans-serif;color:#5d6673;opacity:.9}
 .btn small{display:block;font-weight:500;font-size:13px;letter-spacing:.01em;opacity:.85;margin-top:2px}
 .btn.guide{background:#3fb27f;color:#fff;box-shadow:0 6px 0 #2a835c;margin-bottom:14px}
 .btn.start{background:#fff;color:#2b6cb0;box-shadow:0 6px 0 #b9c3cf}
-.bottom{padding-bottom:54px}
-.toggle{position:absolute;right:10px;bottom:2px;z-index:5;color:#2c3440}
+.bottom{padding-bottom:8px}
+.toggle{position:absolute;left:6px;right:auto;top:4px;z-index:5;color:#2c3440}
 .toggle .sw{background:#b9c3cf;border:0}
 .toggle[aria-pressed="true"] .sw{background:#3fb27f}
 .toggle .lbl{font-family:'Fredoka',sans-serif;font-weight:600;font-size:14px;letter-spacing:.06em}

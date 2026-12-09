@@ -24,8 +24,8 @@ header.top .ver{font-family:'Permanent Marker',cursive;font-weight:400;font-size
 .tape.guide{transform:rotate(-1.2deg);margin-bottom:14px;color:#0b3d6b;
   background:repeating-linear-gradient(90deg,rgba(255,255,255,.14) 0 2px,rgba(0,0,0,.03) 2px 5px),linear-gradient(180deg,#bfeeff,#8fdcf7)}
 .tape.start{transform:rotate(.9deg);color:#7a2f00;background:repeating-linear-gradient(90deg,rgba(255,255,255,.12) 0 2px,rgba(0,0,0,.03) 2px 5px),linear-gradient(180deg,#ffb25c,#ff8a2a)}
-.toggle{position:absolute;right:10px;bottom:2px;z-index:5;color:#fff;text-shadow:0 1px 3px #000}
+.toggle{position:absolute;left:6px;right:auto;top:4px;z-index:5;color:#fff;text-shadow:0 1px 3px #000}
 .toggle .lbl{font-family:'Permanent Marker',cursive;font-weight:400;font-size:14px;letter-spacing:.04em}
 .toggle[aria-pressed="true"] .sw{background:#ff7a1a;border-color:#ffb27a}
 .toggle .sw::after{background:#fff}
-.bottom{padding-bottom:52px}
+.bottom{padding-bottom:8px}
