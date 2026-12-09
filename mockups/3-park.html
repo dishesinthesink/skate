@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Mockup 3 - Skatepark Concrete</title>
+<link rel="stylesheet" href="common.css"><link rel="stylesheet" href="park.css"></head>
+<body>
+<div class="concrete" aria-hidden="true"></div>
+<svg class="parkart" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  <!-- painted flatground "spot" ring around the board, plus a small painted arrow -->
+  <circle cx="195" cy="340" r="176" fill="none" stroke="#2b6cb0" stroke-width="7" opacity=".42"/>
+  <circle cx="195" cy="340" r="160" fill="none" stroke="#f2a33a" stroke-width="4" opacity=".55" stroke-dasharray="22 16"/>
+    <g fill="#6f6c66" opacity=".3"><circle cx="60" cy="520" r="3"/><circle cx="340" cy="560" r="2.5"/><circle cx="70" cy="200" r="2.5"/></g>
+  <rect x="-10" y="826" width="410" height="9" fill="#9a9ea5"/>
+  <rect x="-10" y="826" width="410" height="3" fill="#eef0f2"/>
+  <rect x="-10" y="835" width="410" height="3" fill="#6f737a"/>
+</svg>
+<main class="screen">
+  <header class="top">
+    <div class="stat"><span>240</span><small>score</small></div>
+    <div class="stat"><span>3</span><small>streak</small></div>
+    <div class="ver">v0.7.6</div>
+    <button class="labtag" aria-label="open the Kickflip Lab"><span>LAB</span></button>
+    <button id="gear" aria-label="settings">&#9881;</button>
+  </header>
+  <section class="stage">
+    <div class="board" id="board" data-opts='{"stickers":"park"}'></div>
+    <div class="overlay">
+      <div class="trick">KICKFLIP</div>
+      <div><span class="pts">+40</span></div>
+      <div><span class="landed">Nice! Clean landing</span></div>
+    </div>
+  </section>
+  <section class="bottom">
+    <button class="btn guide">TRICK GUIDE <small>pick a trick &middot; see the 3D toss &amp; rotation</small></button>
+    <button class="btn start">START</button>
+    <button class="toggle" id="boardToggle" aria-pressed="true"><span class="sw"></span><span class="lbl">BOARD ON</span></button>
+  </section>
+</main>
+<script src="board.js"></script><script src="mock.js"></script>
+</body></html>

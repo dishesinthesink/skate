@@ -1,0 +1,36 @@
+/* 4 - NIGHT SESSION: dark spot, warm streetlight glow, neon + VHS accents, clean modern overlay */
+body{background:#0b0b12;color:#fff}
+.nightbg{position:fixed;inset:0;z-index:0;pointer-events:none}
+.nightroad{opacity:.42;filter:brightness(.55) saturate(.6)}
+.nightbg .glow{position:absolute;inset:0;background:
+  radial-gradient(ellipse 70% 42% at 50% 8%,rgba(255,184,92,.55) 0,rgba(255,150,60,.22) 38%,rgba(255,140,50,0) 70%),
+  radial-gradient(ellipse 120% 60% at 50% 110%,rgba(120,60,255,.22),rgba(0,0,0,0) 70%)}
+.nightbg .vig{position:absolute;inset:0;background:radial-gradient(ellipse 80% 70% at 50% 45%,rgba(0,0,0,0) 40%,rgba(0,0,0,.7) 100%)}
+.scan{position:fixed;inset:0;z-index:1;pointer-events:none;opacity:.16;background:repeating-linear-gradient(180deg,rgba(255,255,255,.35) 0 1px,transparent 1px 4px)}
+.screen{z-index:2}
+header.top .stat span{font-family:'Bebas Neue',sans-serif;font-weight:400;font-size:44px;letter-spacing:.02em;text-shadow:0 0 14px rgba(255,190,110,.6)}
+header.top .stat small{letter-spacing:.18em;opacity:.65}
+header.top .ver{font-family:'VT323',monospace;font-size:18px;opacity:.7}
+.labtag span{background:rgba(10,10,20,.55);border-color:rgba(255,79,216,.6);color:#ffd9f5;box-shadow:0 0 10px rgba(255,79,216,.35)}
+#gear{background:rgba(10,10,20,.55);border:1px solid rgba(255,255,255,.18);border-radius:50%}
+/* neon trick name */
+.trick{font-family:'Bebas Neue',sans-serif;font-size:104px;line-height:.9;letter-spacing:.03em;color:#fff;white-space:nowrap;
+  text-shadow:0 0 6px #fff,0 0 18px #ff4fd8,0 0 42px #ff4fd8,0 0 70px rgba(57,230,255,.8)}
+.chroma{position:relative;display:inline-block}
+.chroma::before,.chroma::after{content:attr(data-text);position:absolute;left:0;top:0;width:100%;pointer-events:none}
+.chroma::before{color:#39e6ff;transform:translate(-3px,0);mix-blend-mode:screen;opacity:.8;text-shadow:none}
+.chroma::after{color:#ff4fd8;transform:translate(3px,0);mix-blend-mode:screen;opacity:.8;text-shadow:none}
+.pts{display:inline-block;margin-top:10px;font-family:'VT323',monospace;font-size:46px;color:#0b0b12;background:#ffe45e;padding:0 18px 2px;border-radius:8px;
+  box-shadow:0 0 18px rgba(255,228,94,.75),0 0 40px rgba(255,228,94,.35);letter-spacing:.02em}
+.landed{font-family:'VT323',monospace;font-size:24px;color:#39e6ff;margin-top:10px;letter-spacing:.2em;text-shadow:0 0 10px rgba(57,230,255,.8)}
+/* modern glass buttons with neon edge */
+.nb{display:block;width:100%;border-radius:18px;padding:16px 12px;font-family:'Bebas Neue',sans-serif;font-size:36px;letter-spacing:.08em;color:#fff;
+  background:rgba(18,16,32,.62);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border:1.5px solid rgba(255,255,255,.22)}
+.nb small{display:block;font-family:'VT323',monospace;font-size:17px;letter-spacing:.06em;opacity:.8;margin-top:1px}
+.nb.guide{border-color:rgba(57,230,255,.75);box-shadow:0 0 16px rgba(57,230,255,.35), inset 0 0 18px rgba(57,230,255,.12);margin-bottom:14px;color:#dffaff}
+.nb.start{border-color:rgba(255,79,216,.8);box-shadow:0 0 18px rgba(255,79,216,.4), inset 0 0 18px rgba(255,79,216,.14);color:#ffe3f8}
+.bottom{padding-bottom:54px}
+.toggle{position:absolute;right:10px;bottom:2px;z-index:5;color:#fff}
+.toggle .sw{background:rgba(10,10,20,.7);border:1px solid rgba(255,255,255,.3)}
+.toggle[aria-pressed="true"] .sw{background:#ff4fd8;border-color:#ff9bec;box-shadow:0 0 12px rgba(255,79,216,.7)}
+.toggle .lbl{font-family:'VT323',monospace;font-weight:400;font-size:19px;letter-spacing:.08em}

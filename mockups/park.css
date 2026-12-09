@@ -1,0 +1,28 @@
+/* 3 - SKATEPARK CONCRETE: smooth warm-grey concrete, a bowl coping line, painted lines, bright friendly rounded UI */
+body{background:#c9c6bf;color:#2c3440}
+.concrete{position:fixed;inset:0;z-index:0;background:
+  radial-gradient(ellipse 100% 70% at 50% 35%,#dcd9d2 0,#cfccc5 55%,#bfbcb4 100%)}
+.concrete::after{content:"";position:absolute;inset:0;opacity:.28;mix-blend-mode:multiply;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.7' numOctaves='3'/><feColorMatrix values='0 0 0 0 .3  0 0 0 0 .3  0 0 0 0 .3  0 0 0 .5 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>")}
+.parkart{position:absolute;inset:0;z-index:1;pointer-events:none}
+.screen{z-index:2}
+header.top .stat{color:#2c3440}
+header.top .stat span{font-family:'Fredoka',sans-serif;font-weight:700;font-size:38px}
+header.top .stat small{font-family:'Fredoka',sans-serif;color:#5d6673}
+header.top .ver{font-family:'Fredoka',sans-serif;color:#5d6673;opacity:.9}
+.labtag span{background:rgba(255,255,255,.75);border-color:rgba(43,108,176,.45);color:#2b6cb0}
+#gear{background:rgba(255,255,255,.75);color:#2c3440;border-radius:50%;box-shadow:0 3px 0 rgba(0,0,0,.15)}
+.trick{font-family:'Fredoka',sans-serif;font-weight:700;font-size:74px;line-height:1;color:#fff;letter-spacing:.01em;white-space:nowrap;
+  -webkit-text-stroke:9px #2b6cb0;paint-order:stroke fill;text-shadow:0 7px 0 #1d4e86, 0 12px 22px rgba(0,0,0,.25)}
+.pts{display:inline-block;margin-top:14px;font-family:'Fredoka',sans-serif;font-weight:700;font-size:36px;color:#fff;background:#f2a33a;padding:4px 22px 6px;border-radius:999px;
+  box-shadow:0 5px 0 #c47a1c, 0 8px 16px rgba(0,0,0,.2)}
+.landed{display:inline-block;margin-top:14px;font-family:'Fredoka',sans-serif;font-weight:600;font-size:19px;color:#1f6b4d;background:rgba(255,255,255,.85);padding:5px 16px;border-radius:999px}
+/* friendly rounded buttons */
+.btn{display:block;width:100%;border:0;border-radius:26px;padding:16px 12px;font-family:'Fredoka',sans-serif;font-weight:700;font-size:32px;letter-spacing:.04em}
+.btn small{display:block;font-weight:500;font-size:13px;letter-spacing:.01em;opacity:.85;margin-top:2px}
+.btn.guide{background:#3fb27f;color:#fff;box-shadow:0 6px 0 #2a835c;margin-bottom:14px}
+.btn.start{background:#fff;color:#2b6cb0;box-shadow:0 6px 0 #b9c3cf}
+.bottom{padding-bottom:54px}
+.toggle{position:absolute;right:10px;bottom:2px;z-index:5;color:#2c3440}
+.toggle .sw{background:#b9c3cf;border:0}
+.toggle[aria-pressed="true"] .sw{background:#3fb27f}
+.toggle .lbl{font-family:'Fredoka',sans-serif;font-weight:600;font-size:14px;letter-spacing:.06em}

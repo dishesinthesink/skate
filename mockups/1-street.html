@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Mockup 1 - Street Spot</title>
+<link rel="stylesheet" href="common.css"><link rel="stylesheet" href="street.css"></head>
+<body>
+<div id="road" class="road" aria-hidden="true"><div class="road-track"><div class="road-tile"></div><div class="road-tile"></div></div><div class="road-shade"></div></div>
+<svg class="chalk" viewBox="0 0 390 844" preserveAspectRatio="none" aria-hidden="true">
+  <g fill="none" stroke="#f4f1e6" stroke-width="3" stroke-linecap="round" opacity=".55" stroke-dasharray="14 9">
+    <path d="M28,250 q-6,60 4,130"/><path d="M360,560 q8,50 -2,110"/>
+  </g>
+  <g fill="none" stroke="#f4f1e6" stroke-width="2.5" opacity=".5"><circle cx="46" cy="640" r="22"/><path d="M34,640 l9,9 l16,-18"/></g>
+  <text x="330" y="300" font-family="'Permanent Marker',cursive" font-size="26" fill="#f4f1e6" opacity=".45" transform="rotate(-78 330 300)">GO SKATE</text>
+</svg>
+<main class="screen">
+  <header class="top">
+    <div class="stat"><span>240</span><small>score</small></div>
+    <div class="stat"><span>3</span><small>streak</small></div>
+    <div class="ver">v0.7.6</div>
+    <button class="labtag" aria-label="open the Kickflip Lab"><span>LAB</span></button>
+    <button id="gear" aria-label="settings">&#9881;</button>
+  </header>
+  <section class="stage">
+    <div class="board" id="board" data-opts='{"stickers":"street"}'></div>
+    <div class="overlay">
+      <div class="trickwrap"><div class="trick"><span class="spray-under" aria-hidden="true">KICKFLIP</span>KICKFLIP</div></div>
+      <div><span class="pts">+40</span></div>
+      <div class="landed">clean landing!</div>
+    </div>
+  </section>
+  <section class="bottom">
+    <button class="tape guide">TRICK GUIDE <small>pick a trick &middot; see the 3D toss &amp; rotation</small></button>
+    <button class="tape start">START</button>
+    <button class="toggle" id="boardToggle" aria-pressed="true"><span class="sw"></span><span class="lbl">BOARD ON</span></button>
+  </section>
+</main>
+<script src="../src/asphalt.js"></script>
+<script src="board.js"></script><script src="mock.js"></script>
+</body></html>

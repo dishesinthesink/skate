@@ -1,0 +1,31 @@
+/* 1 - STREET SPOT: the real asphalt, spray-paint / chalk lettering, sticker-bombed board, tape-strip buttons */
+body{background:#232325}
+.chalk{position:absolute;inset:0;z-index:1;pointer-events:none;opacity:.55}
+.screen{z-index:2}
+header.top .stat{text-shadow:0 2px 0 rgba(0,0,0,.6)}
+header.top .stat span{font-family:'Bangers',cursive;font-weight:400;font-size:40px;letter-spacing:.03em}
+header.top .ver{font-family:'Permanent Marker',cursive;font-weight:400;font-size:14px;opacity:.7;transform:rotate(-4deg)}
+/* spray-painted trick name */
+.trick{font-family:'Rubik Spray Paint',cursive;font-size:64px;line-height:.95;white-space:nowrap;color:#fff;letter-spacing:.01em;
+  text-shadow:0 0 2px rgba(255,255,255,.6), 3px 4px 0 rgba(0,0,0,.55), 0 0 26px rgba(0,0,0,.6);transform:rotate(-3deg)}
+.trick .spray-under{position:absolute;inset:0;color:#ff7a1a;transform:translate(5px,6px);z-index:-1;opacity:.9}
+.trickwrap{position:relative;display:inline-block}
+.pts{display:inline-block;margin-top:6px;font-family:'Bangers',cursive;font-size:40px;color:#1b1b1e;background:#ffd23f;padding:2px 18px 4px;border-radius:6px;
+  transform:rotate(4deg);box-shadow:0 4px 0 rgba(0,0,0,.5), inset 0 0 0 3px rgba(27,27,30,.0);border:3px solid #1b1b1e;letter-spacing:.04em}
+.landed{font-family:'Permanent Marker',cursive;font-size:20px;color:#fff;opacity:.9;margin-top:12px;transform:rotate(-2deg);text-shadow:0 2px 0 rgba(0,0,0,.7)}
+/* tape strip buttons */
+.tape{position:relative;display:block;width:100%;border:0;padding:16px 12px;font-family:'Bangers',cursive;font-size:34px;letter-spacing:.06em;color:#1d2a44;
+  background:
+    repeating-linear-gradient(90deg,rgba(255,255,255,.10) 0 2px,rgba(0,0,0,.03) 2px 5px),
+    linear-gradient(180deg,#efe3bf,#dccb9c);
+  clip-path:polygon(1.5% 6%, 12% 0, 30% 5%, 52% 0, 70% 6%, 88% 1%, 99% 7%, 100% 90%, 90% 100%, 70% 94%, 50% 100%, 30% 95%, 12% 100%, 0 92%);
+  box-shadow:none;filter:drop-shadow(0 6px 0 rgba(0,0,0,.5))}
+.tape small{display:block;font-family:'Permanent Marker',cursive;font-size:13px;letter-spacing:.02em;opacity:.8;margin-top:2px}
+.tape.guide{transform:rotate(-1.2deg);margin-bottom:14px;color:#0b3d6b;
+  background:repeating-linear-gradient(90deg,rgba(255,255,255,.14) 0 2px,rgba(0,0,0,.03) 2px 5px),linear-gradient(180deg,#bfeeff,#8fdcf7)}
+.tape.start{transform:rotate(.9deg);color:#7a2f00;background:repeating-linear-gradient(90deg,rgba(255,255,255,.12) 0 2px,rgba(0,0,0,.03) 2px 5px),linear-gradient(180deg,#ffb25c,#ff8a2a)}
+.toggle{position:absolute;right:10px;bottom:2px;z-index:5;color:#fff;text-shadow:0 1px 3px #000}
+.toggle .lbl{font-family:'Permanent Marker',cursive;font-weight:400;font-size:14px;letter-spacing:.04em}
+.toggle[aria-pressed="true"] .sw{background:#ff7a1a;border-color:#ffb27a}
+.toggle .sw::after{background:#fff}
+.bottom{padding-bottom:52px}

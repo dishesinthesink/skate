@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Mockup 2 - Zine / DIY</title>
+<link rel="stylesheet" href="common.css"><link rel="stylesheet" href="zine.css"></head>
+<body>
+<div class="paper" aria-hidden="true"></div>
+<main class="screen">
+  <header class="top">
+    <div class="stat"><span>240</span><small>score</small></div>
+    <div class="stat"><span>3</span><small>streak</small></div>
+    <div class="ver">v0.7.6</div>
+    <button class="labtag" aria-label="open the Kickflip Lab"><span>LAB</span></button>
+    <button id="gear" aria-label="settings">&#9881;</button>
+  </header>
+  <section class="stage">
+    <div class="board" id="board" data-opts='{"stickers":"zine","grip":"#26262a","grip2":"#3a3a40"}'></div>
+    <div class="overlay">
+      <div class="ransom" aria-label="KICKFLIP"><span>K</span><span>I</span><span>C</span><span>K</span><span>F</span><span>L</span><span>I</span><span>P</span></div>
+      <div><span class="pts">+40</span></div>
+      <div class="landed">ISSUE #7 &middot; CLEAN LANDING</div>
+    </div>
+  </section>
+  <section class="bottom">
+    <button class="cut guide">TRICK GUIDE <small>pick a trick &middot; see the 3D toss &amp; rotation</small></button>
+    <button class="cut start">START</button>
+    <button class="toggle" id="boardToggle" aria-pressed="true"><span class="sw"></span><span class="lbl">BOARD ON</span></button>
+  </section>
+</main>
+<script src="board.js"></script><script src="mock.js"></script>
+</body></html>
