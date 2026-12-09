@@ -9,7 +9,7 @@ const html = rd('index.html'), css = rd('style.css'), app = rd('app.js'), lab = 
 const header = html.slice(html.indexOf('<header>'), html.indexOf('</header>'));
 const bottom = html.slice(html.indexOf('<section class="bottom">'), html.indexOf('</section>', html.indexOf('<section class="bottom">')));
 check('the big orange KICKFLIP LAB button is gone', !/class="labbtn"/.test(html) && !/KICKFLIP LAB <small>/.test(html));
-check('bottom button stack keeps TRICK GUIDE and START', /id="guideBtn"/.test(bottom) && /id="start"/.test(bottom) && !/id="labBtn"/.test(bottom));
+check('bottom button stack keeps START (v0.7.8: TRICK GUIDE moved to the top bar)', /id="start"/.test(bottom) && !/id="labBtn"/.test(bottom) && !/id="guideBtn"/.test(bottom));
 check('the LAB tag lives in the top header, between the version and the gear', /id="ver"[\s\S]*id="labBtn" class="labtag"[\s\S]*id="gear"/.test(header));
 check('LAB tag keeps the id labBtn so lab.js still wires it', /\$\('labBtn'\)\.addEventListener\('click', \(\) => \{ openLab\(\);/.test(lab));
 check('lab.js does not need a start-time unhide of the button', !/labBtn/.test(app));

@@ -177,7 +177,31 @@
   phoneEl = $('gPhone'); worldEl = $('gWorld'); shadowEl = $('gShadow'); canvas = $('gCanvas'); ctx = canvas.getContext('2d');
   buildPhone(); buildList();
   SG.nav.register('guide', { show: () => showGuide(pendingId), hide: hideGuide });
-  $('guideBtn').addEventListener('click', () => open());
+  // v0.7.8: accidental-tap guard for the small GUIDE tag on the main screen.
+  //  (1) deliberate tap only: press shorter than 600 ms and finger movement under 12 px (a palm slap / swipe / long press is ignored)
+  //  (2) while a session is running (after Start), taps within 1.5 s of any detected toss / catch / spin are ignored.
+  const GUARD = { windowMs: 1500, maxPressMs: 600, maxMovePx: 12 };
+  let lastTossAt = -Infinity, press = null, suppressClick = false;
+  const now = () => performance.now();
+  const markToss = () => { lastTossAt = now(); };
+  if (App && App.hooks) { ['throw', 'burst', 'hop'].forEach(k => App.hooks[k] && App.hooks[k].unshift(markToss)); }
+  document.addEventListener('sg-air-shown', markToss);
+  // also while the engine is tracking a toss (in the air / waiting for the catch to settle), even if it lasts longer than 1.5 s
+  const inToss = () => !!(App && App.engine && (App.engine.state === 'air' || App.engine.state === 'post'));
+  function guarded() { return !!(App && App.isRunning && App.isRunning()) && (now() - lastTossAt < GUARD.windowMs || inToss()); }
+  const gb = $('guideBtn');
+  gb.addEventListener('pointerdown', e => { suppressClick = false; press = { x: e.clientX, y: e.clientY, t: now(), id: e.pointerId, moved: 0 }; });
+  gb.addEventListener('pointermove', e => { if (press && e.pointerId === press.id) press.moved = Math.max(press.moved, Math.hypot(e.clientX - press.x, e.clientY - press.y)); });
+  gb.addEventListener('pointercancel', () => { press = null; suppressClick = true; });
+  gb.addEventListener('click', e => {
+    const p = press; press = null;
+    const deliberate = !suppressClick && (!p || (now() - p.t <= GUARD.maxPressMs && p.moved <= GUARD.maxMovePx));
+    suppressClick = false;
+    // keyboard / assistive activation has no pointer press (detail 0): allow it unless the toss guard applies
+    if (!deliberate || guarded()) { e.preventDefault(); e.stopPropagation(); return; }
+    open();
+  });
+  if (typeof SG !== "undefined") SG.guideTapGuard = { isGuarded: guarded, lastTossAt: () => lastTossAt };
   const lb = $('labGuide'); if (lb) lb.addEventListener('click', () => open());
   $('guideBackBtn').addEventListener('click', () => { if (st.id) showList(); else close(); });   // detail -> list; list -> the screen underneath (Lab or Game)
   $('gPrev').addEventListener('click', () => step(-1)); $('gNext').addEventListener('click', () => step(1));

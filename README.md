@@ -318,3 +318,19 @@ What it changes in detection (only when a valid calibration exists):
   iOS is relative (not compass) and not tied to the user.
 - Uncalibrated: byte-identical replay results on all datasets in `data/` (387 records incl. `previousSession`).
 Test: `test/flatcal-v077.js`.
+
+
+## v0.7.8 - Trick Guide moved to a small tag in the top bar
+
+Dillon: "make the trick guide banner smaller so there's a less likely chance of tapping it during a trick attempt."
+- The full-width cyan TRICK GUIDE banner is removed from the bottom stack. The guide now opens from a small **GUIDE** tag in the top
+  bar, between the version text and the LAB tag (top-right corner area, same low-key style as LAB, faint cyan outline). Tap target
+  58 x 40 px, visible pill 52 x 28 px.
+- During play (after Start) the bottom of the screen has no buttons at all; START is hidden once the session runs.
+- Accidental-tap guard on the GUIDE tag (`guide-ui.js`):
+  - deliberate tap only: the press must be shorter than 600 ms with less than 12 px of finger movement (palm swipes / long presses ignored);
+  - while a session is running, taps within 1.5 s of any detected toss, catch, spin burst or hop are ignored, and so are taps while the
+    engine is tracking a toss (in the air / waiting for the catch). The guard's hook is registered first in each hook list, so another
+    hook throwing cannot skip it.
+- The Lab's own "Trick Guide" button in the Lab header is unchanged.
+Test: `test/guidetag-v078.js`.

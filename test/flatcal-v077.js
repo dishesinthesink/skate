@@ -120,7 +120,7 @@ const kick = extra => synth.makeStream(synth.specForTrick(1, 0, cfgBase, Object.
   check('status + Reset to default in Settings', /id="flatStatus"/.test(html) && /id="flatReset"[^>]*>Reset to default</.test(html));
   check('flatcal scripts included', /src\/flatcal\.js\?v=/.test(html) && /flatcal-ui\.js\?v=/.test(html));
   check('labelled separate from the Lab threshold calibration', /separate from the Lab(&rsquo;|')s guided calibration/.test(html));
-  check('version 0.7.7', SG.VERSION === '0.7.7', SG.VERSION);
+  check('version 0.7.7 or later', (() => { const [a, b, c] = SG.VERSION.split('.').map(Number); return a > 0 || b > 7 || (b === 7 && c >= 7); })(), SG.VERSION);
 }
 
 

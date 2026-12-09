@@ -36,7 +36,7 @@
     // v0.6.1: the screen only says IN THE AIR once the toss is confirmed
     // (onAirShown: >= airShowMs of uninterrupted free-fall). Unconfirmed dips (palm wobble) never touch the screen.
     onState(s) { if ((s !== 'air' && s !== 'post') || engine.shown) setScreen(s); },
-    onAirShown() { setScreen('air'); },
+    onAirShown() { setScreen('air'); document.dispatchEvent(new Event('sg-air-shown')); },   // v0.7.8: GUIDE-tag tap guard
     onHop(h) {
       if (h.shown) { msg(h.reason === 'hop' ? 'Tiny hop ignored (' + Math.round(h.airMs) + ' ms in the air). Toss it higher.' : 'Air time too long - cancelled.'); restoreLast(); }
       setScreen('idle'); hooks.hop.forEach(f => f(h));
