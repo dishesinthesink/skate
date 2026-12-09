@@ -85,6 +85,7 @@
     // tumbles: its long axis swings +-70 deg, so a yaw read-out through Euler angles is ill-conditioned) and used to read as
     // Double Kickflip. What tells them apart from a true double kickflip is how much of the rotation is OFF the long axis:
     // pure double kickflips have 4-26 % off-axis path, the 360-flip throws 38-62 %.
+    // v0.7.2: Dillon's Laser Flips are the exact mirror (roll -740, same 50 % off-axis share), so the rule works for both signs.
     tumble: { enabled: true, minDeg: 250, minFrac: 0.33 },
 
     // Rule table. flip: signed whole flips (+ kickflip, - heelflip). shove: signed 180-units (+ backside, - frontside).
@@ -114,7 +115,7 @@
 
   SG.TRICK_NAMES = SG.DEFAULT_CONFIG.rules.map(r => r.name).concat(['540 Kickflip', '540 Shove-It', '720 Heelflip', 'Impossible', 'BAILED']);
 
-  SG.VERSION = '0.7.1';
+  SG.VERSION = '0.7.2';
   SG.CAL_KEY = 'skatephone.cal.v2';   // v2: axis mapping fixed; v1 learned values are discarded
 
   const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));

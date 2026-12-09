@@ -233,3 +233,12 @@ The bail state tints the asphalt red instead of replacing it.
   The Lab and Guide overlays are charcoal (`#1b1b1e`). `viewport-fit=cover` and `black-translucent` status bar were already set.
 - Measurements in user-facing text are imperial: "about 12 inches (1 ft)" instead of "30 cm" (Guide how-to, Lab verdict
   placeholder, start message); README sensor-offset note "1.5 cm" -> "0.6 inch".
+
+## v0.7.2 - Laser Flip calibration (mirror of the 360-flip rule)
+
+Dillon's Laser Flip run (`upload-laserflip-1.json`) read as **Double Heelflip**. Same story as the 360 flips in v0.6.2, mirrored:
+roll about -740 deg (heelflip direction), yaw ~0, and ~50 % of the rotation path off the long axis (362-454 deg). Pure rolls
+have a few percent off-axis. The tumble rule now applies to both roll directions: a 2-turn roll with no shove and a tumble share
+>= 33 % / >= 250 deg is **360 Flip** (kickflip direction) or **Laser Flip** (heelflip direction). Flip sign separates the pair
+cleanly (all Laser throws negative, all 360 throws positive). Fixture: `test/fixtures/dillon-laserflip-v072.json`,
+test: `test/laserflip-v072.js`. Pure Double Heelflip is untouched, but there is no real pure double-heelflip data to verify it.

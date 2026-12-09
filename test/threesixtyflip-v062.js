@@ -44,7 +44,8 @@ check('classify: 720 flip, 45% off-axis -> 360 Flip', c({ tumbleDeg: 400, tumble
 check('classify: 720 flip, high share but tiny off-axis path -> Double Kickflip', c({ tumbleDeg: 100, tumbleFrac: 0.45 }) === 'Double Kickflip');
 check('classify: 360 flip (flip 1, 360 yaw) from the guide still 360 Flip', c({ flipDeg: 360, yawDeg: -360 }) === '360 Flip');
 check('classify: single kickflip with tumble data stays Kickflip', c({ flipDeg: 360, tumbleDeg: 400, tumbleFrac: 0.5 }) === 'Kickflip');
-check('classify: double HEELflip with tumble stays Double Heelflip', c({ flipDeg: -720, tumbleDeg: 400, tumbleFrac: 0.5 }) === 'Double Heelflip');
+check('classify: double HEELflip with tumble is a Laser Flip (v0.7.2 mirror)', c({ flipDeg: -720, tumbleDeg: 400, tumbleFrac: 0.5 }) === 'Laser Flip');
+check('classify: pure double HEELflip (no tumble) stays Double Heelflip', c({ flipDeg: -720, tumbleDeg: 60, tumbleFrac: 0.1 }) === 'Double Heelflip');
 check('classify: pop shove-it unaffected', c({ flipDeg: 0, yawDeg: -180, tumbleDeg: 300, tumbleFrac: 0.9 }) === 'Pop Shove-It');
 check('classify: bailed 720 tumble still BAILED when upside down', c({ tiltDeg: 160, tumbleDeg: 400, tumbleFrac: 0.45 }) === 'BAILED');
 
