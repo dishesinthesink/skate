@@ -254,3 +254,13 @@ no visible way back to the main game. Fix:
   returns to the Lab if it was opened from the Lab (it is labelled "← Lab" then), otherwise to the game; from a trick's detail
   page it first returns to the trick list.
 - Test: `test/nav-v073.js`.
+
+## v0.7.4 - Double Heelflip check (tests only, no rule change)
+
+Dillon's flat double heelflips (`upload-doubleheel-1.json`, 18 throws) all read **Double Heelflip** in v0.7.3 already, and
+the tumble rule is unchanged. Six clean doubles: roll -692..-742 deg, yaw within +/-18 deg, off-axis share 5-8 % (33-65 deg),
+fast enough to clip the gyro (peak 2600-3000 deg/s, 12-17 samples; the roll is still read right). His Laser Flips and 360 Flips
+sit at 43-62 % / 271-454 deg off-axis, so the 33 % / 250 deg cut separates the two families with a wide gap (0.08 vs 0.43).
+The 10 other throws (rolls of -540..-570, one -930) were under- or over-rotated and are correctly BAILED.
+Fixture: `test/fixtures/dillon-doubleheel-v074.json`, test: `test/doubleheel-v074.js` (also asserts the gap against the laser
+and 360 fixtures). The nav test now accepts any 0.7.x version.

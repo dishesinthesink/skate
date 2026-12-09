@@ -59,6 +59,6 @@ const S = () => JSON.stringify({ stack: nav.stack(), vis });
   check('nav.js loaded before lab.js and guide-ui.js', html.indexOf('src/nav.js') > 0 && html.indexOf('src/nav.js') < html.indexOf('lab.js?v=') && html.indexOf('src/nav.js') < html.indexOf('guide-ui.js'));
   check('Lab and Guide headers are sticky', (html.match(/labhead stickyhead/g) || []).length === 2 && /\.stickyhead\{position:sticky;top:0/.test(css));
   check('sticky header is padded by the top safe-area inset', /\.stickyhead\{[^}]*env\(safe-area-inset-top/.test(css));
-  check('version 0.7.3', /SG\.VERSION = '0\.7\.3'/.test(rd('src/config.js')));
+  check('version 0.7.x', /SG\.VERSION = '0\.7\.\d+'/.test(rd('src/config.js')));
   console.log(pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
 })();
