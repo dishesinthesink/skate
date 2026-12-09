@@ -246,3 +246,13 @@ body.board-off .decklayer{opacity:0;visibility:hidden;transition:opacity .25s ea
 .guidetag .nb-svg{display:block;width:100%;height:100%;overflow:visible}
 .guidetag:active span.notebook{background:transparent;transform:translate(-50%,-50%) scale(.94)}
 .guidetag.guarded span.notebook{opacity:.55}
+
+/* ---------- v0.7.11: small "TRICK GUIDE" label centred under the notebook icon. Both sit inside the same #guideBtn, so the label is
+   part of the tap target; the deliberate-tap guard is unchanged. The button grows a little to the left into the gap before the version
+   text (right edge unchanged, so LAB / gear stay put); the notebook is shrunk slightly so icon + label fit in the 44 px tap target, so the header height and everything below it stay exactly where they were. ---------- */
+.guidetag{width:68px;height:44px;margin:0 -14px 0 -10px}
+.guidetag span.notebook{width:36px;height:25px;top:2px;transform:translate(-50%,0)}
+.guidetag:active span.notebook{transform:translate(-50%,0) scale(.94)}
+.guidetag .guidelbl{position:absolute;left:50%;top:auto;bottom:1px;transform:translate(-50%,0);width:auto;height:auto;border:0;border-radius:0;background:transparent;padding:0;
+  white-space:nowrap;font-size:9px;font-weight:900;letter-spacing:.05em;line-height:1;color:#f6efdc;text-shadow:0 1px 2px rgba(0,0,0,.9),0 0 6px rgba(0,0,0,.7)}
+.guidetag:active .guidelbl{background:transparent}

@@ -353,3 +353,10 @@ Test: `test/board-v079.js`.
   between the version and LAB, same deliberate-tap guard and toss cooldown. aria-label is now "Trick Guide".
 - Version checks in tests use numeric comparison, so 0.7.10 > 0.7.9 is handled correctly.
 Test: `test/guidenotebook-v0710.js`.
+
+## v0.7.11 - "TRICK GUIDE" label under the notebook icon
+- A small 9 px bold cream "TRICK GUIDE" label (dark text shadow) sits centred under the notebook icon, on one line. It is inside the same
+  GUIDE button, so it is part of the tap target; the guard is unchanged.
+- To fit it, the button is 68 x 44 px (was 58 x 40), growing to the left into the gap before the version text; the right edge and LAB / gear
+  stay put. The notebook is 36 x 25 px (was 56 x 38). Header height is unchanged.
+Test: `test/guidelabel-v0711.js`.
