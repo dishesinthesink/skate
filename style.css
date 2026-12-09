@@ -238,3 +238,11 @@ body.board-off .decklayer{opacity:0;visibility:hidden;transition:opacity .25s ea
 .boardset .row{justify-content:space-between}
 .boardtoggle.inset{position:relative;left:auto;top:auto;padding:0 2px}
 .debug .boardtoggle.inset{background:transparent;padding:0 2px}
+
+/* ---------- v0.7.10: the GUIDE tag is now an open spiral-notebook icon (two facing pages, spiral down the middle, ruled lines,
+   tiny deck doodle), drawn as inline SVG like paper on the dark asphalt. Same button (tap target 58 x 40 px), same guard. ---------- */
+.guidetag span.notebook{width:56px;height:38px;border:0;border-radius:0;background:transparent;padding:0;
+  filter:drop-shadow(0 2px 2px rgba(0,0,0,.7))}
+.guidetag .nb-svg{display:block;width:100%;height:100%;overflow:visible}
+.guidetag:active span.notebook{background:transparent;transform:translate(-50%,-50%) scale(.94)}
+.guidetag.guarded span.notebook{opacity:.55}

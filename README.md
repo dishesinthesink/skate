@@ -346,3 +346,10 @@ Test: `test/guidetag-v078.js`.
   (< 600 ms, < 12 px; while running, ignored within 1.5 s of a toss / catch / spin or while the engine tracks a toss).
 - Detection, Lab, Guide, Settings recalibration and the top bar are unchanged.
 Test: `test/board-v079.js`.
+
+## v0.7.10 - GUIDE tag is an open spiral-notebook icon
+- The text-only GUIDE pill in the top bar is replaced by an inline-SVG open spiral notebook: two facing cream pages, a wire spiral down
+  the middle, ruled lines and a tiny deck doodle with a red flip arrow. Same button (tap target 58 x 40 px, icon 56 x 38 px), same place
+  between the version and LAB, same deliberate-tap guard and toss cooldown. aria-label is now "Trick Guide".
+- Version checks in tests use numeric comparison, so 0.7.10 > 0.7.9 is handled correctly.
+Test: `test/guidenotebook-v0710.js`.

@@ -18,5 +18,5 @@ check('tap target is 44 px tall', /\.labtag\{[^}]*height:44px/.test(css));
 check('the pill itself is small and dark / semi-transparent with a subtle orange outline', /\.labtag span\{[^}]*background:rgba\(0,0,0,\.\d+\)/.test(css) && /\.labtag span\{[^}]*border:1px solid rgba\(255,122,26/.test(css));
 check('screen is padded by the top safe-area inset', /\.screen\{[^}]*padding:env\(safe-area-inset-top\)/.test(css));
 check('deep links ?lab / #lab still open the Lab', /\[\?&\]lab\\b/.test(lab) && /location\.hash === '#lab'/.test(lab));
-check('version 0.7.6 or later', /SG\.VERSION = '0\.7\.[6-9]\d*'/.test(rd('src/config.js')));
+check('version 0.7.6 or later', (() => { const m = /SG\.VERSION = '(\d+)\.(\d+)\.(\d+)'/.exec(rd('src/config.js')); if (!m) return false; const v = m.slice(1).map(Number), min = [0, 7, 6]; for (let i = 0; i < 3; i++) { if (v[i] !== min[i]) return v[i] > min[i]; } return true; })());
 console.log(pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);

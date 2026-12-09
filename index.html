@@ -3,16 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>SkatePhone Toss v0.7.9</title>
+<title>SkatePhone Toss v0.7.10</title>
 <meta name="theme-color" content="#232325">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Toss Skate">
-<link rel="manifest" href="manifest.webmanifest?v=0.7.9">
+<link rel="manifest" href="manifest.webmanifest?v=0.7.10">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="style.css?v=0.7.9">
+<link rel="stylesheet" href="style.css?v=0.7.10">
 </head>
 <body>
 <div id="road" class="road" aria-hidden="true"><div class="road-track"><div class="road-tile"></div><div class="road-tile"></div></div><div class="road-shade"></div></div>
@@ -23,8 +23,35 @@
   <header>
     <div class="stat"><span id="score">0</span><small>score</small></div>
     <div class="stat"><span id="streak">0</span><small>streak</small></div>
-    <div id="ver" class="ver">v0.7.9</div>
-    <button id="guideBtn" class="guidetag" aria-label="open the Trick Guide"><span>GUIDE</span></button>
+    <div id="ver" class="ver">v0.7.10</div>
+    <button id="guideBtn" class="guidetag" aria-label="Trick Guide"><span class="notebook" aria-hidden="true"><svg class="nb-svg" viewBox="0 0 64 44" focusable="false" aria-hidden="true">
+        <defs>
+          <linearGradient id="nbPaperL" x1="0" x2="1"><stop offset="0" stop-color="#efe6cf"/><stop offset=".78" stop-color="#f7f1e1"/><stop offset="1" stop-color="#cfc3a6"/></linearGradient>
+          <linearGradient id="nbPaperR" x1="1" x2="0"><stop offset="0" stop-color="#efe6cf"/><stop offset=".78" stop-color="#f7f1e1"/><stop offset="1" stop-color="#cfc3a6"/></linearGradient>
+          <linearGradient id="nbWire" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#f2f2f2"/><stop offset=".5" stop-color="#9a9a9e"/><stop offset="1" stop-color="#4a4a4e"/></linearGradient>
+        </defs>
+        <!-- page edges underneath (stacked sheets, zine feel) -->
+        <path d="M5,9 L29,6.5 L29,40 L6,42.5 Z" fill="#b9ad90"/>
+        <path d="M59,9 L35,6.5 L35,40 L58,42.5 Z" fill="#b9ad90"/>
+        <!-- two facing pages, open flat, dipping toward the spiral in the middle -->
+        <path d="M4,7 C11,5.5 21,5 30,7.5 L30,38.5 C21,36.5 11,37 4,39 Z" fill="url(#nbPaperL)" stroke="#2a2620" stroke-width="1.3" stroke-linejoin="round"/>
+        <path d="M60,7 C53,5.5 43,5 34,7.5 L34,38.5 C43,36.5 53,37 60,39 Z" fill="url(#nbPaperR)" stroke="#2a2620" stroke-width="1.3" stroke-linejoin="round"/>
+        <!-- ruled lines -->
+        <g stroke="#6d8fb5" stroke-width="1" stroke-linecap="round" opacity=".85">
+          <path d="M8,14 C14,13 21,13 27,14"/><path d="M8,19 C14,18 21,18 27,19"/><path d="M8,24 C14,23 21,23 27,24"/><path d="M8,29 C14,28 21,28 27,29"/>
+          <path d="M56,14 C50,13 43,13 37,14"/><path d="M56,19 C50,18 43,18 37,19"/>
+        </g>
+        <!-- doodle on the right page: tiny skateboard deck (top-down popsicle) with a red flip arrow curling round it -->
+        <path d="M43.6,23.2 C44.9,22.4 47.1,22.4 48.4,23.2 C49,23.7 49,24.6 49,25.6 L49,32.6 C49,33.6 49,34.5 48.4,35 C47.1,35.8 44.9,35.8 43.6,35 C43,34.5 43,33.6 43,32.6 L43,25.6 C43,24.6 43,23.7 43.6,23.2 Z" fill="#2b2b2e" stroke="#2a2620" stroke-width=".7" stroke-linejoin="round"/>
+        <path d="M44.1,24.4 C45.1,24 46.9,24 47.9,24.4 M44.1,33.8 C45.1,34.2 46.9,34.2 47.9,33.8" fill="none" stroke="#8d8d92" stroke-width=".5" opacity=".8"/>
+        <path d="M52.2,34.6 C55.6,33.2 57,29.6 55.6,26" fill="none" stroke="#e0563a" stroke-width="1.3" stroke-linecap="round"/>
+        <path d="M53.7,26.9 L55.6,24.9 L57.1,27.2" fill="none" stroke="#e0563a" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+        <!-- spiral binding down the middle -->
+        <g fill="none" stroke="url(#nbWire)" stroke-width="1.8" stroke-linecap="round">
+          <ellipse cx="32" cy="8.5" rx="4.2" ry="2.1"/><ellipse cx="32" cy="14" rx="4.2" ry="2.1"/><ellipse cx="32" cy="19.5" rx="4.2" ry="2.1"/>
+          <ellipse cx="32" cy="25" rx="4.2" ry="2.1"/><ellipse cx="32" cy="30.5" rx="4.2" ry="2.1"/><ellipse cx="32" cy="36" rx="4.2" ry="2.1"/>
+        </g>
+      </svg></span></button>
     <button id="labBtn" class="labtag" aria-label="open the Kickflip Lab"><span>LAB</span></button>
     <button id="gear" aria-label="debug">&#9881;</button>
   </header>
@@ -126,7 +153,7 @@
     <div class="row"><button id="copyData">Copy data as text</button><button id="sendAll">Send data (share file)</button><button id="sendTrim">Share trimmed</button></div>
     <div id="sendOut" class="mono">Every detected throw / spin keeps its raw motion (0.5 s before take-off to 0.8 s after the catch) for the whole session, saved on this phone. Upload sends all of it.</div>
   </div>
-  <div class="foot">Kickflip Lab v0.7.9</div>
+  <div class="foot">Kickflip Lab v0.7.10</div>
 </section>
 
 <section id="guide" class="guide" hidden>
@@ -154,22 +181,22 @@
   </div>
 </section>
 
-<script src="src/config.js?v=0.7.9"></script>
-<script src="src/classifier.js?v=0.7.9"></script>
-<script src="src/flatcal.js?v=0.7.9"></script>
-<script src="src/engine.js?v=0.7.9"></script>
-<script src="src/guide.js?v=0.7.9"></script>
-<script src="src/synth.js?v=0.7.9"></script>
-<script src="src/recorder.js?v=0.7.9"></script>
-<script src="src/session.js?v=0.7.9"></script>
-<script src="src/persist.js?v=0.7.9"></script>
-<script src="app.js?v=0.7.9"></script>
-<script src="src/asphalt.js?v=0.7.9"></script>
-<script src="src/board.js?v=0.7.9"></script>
-<script src="board-ui.js?v=0.7.9"></script>
-<script src="src/nav.js?v=0.7.9"></script>
-<script src="lab.js?v=0.7.9"></script>
-<script src="guide-ui.js?v=0.7.9"></script>
-<script src="flatcal-ui.js?v=0.7.9"></script>
+<script src="src/config.js?v=0.7.10"></script>
+<script src="src/classifier.js?v=0.7.10"></script>
+<script src="src/flatcal.js?v=0.7.10"></script>
+<script src="src/engine.js?v=0.7.10"></script>
+<script src="src/guide.js?v=0.7.10"></script>
+<script src="src/synth.js?v=0.7.10"></script>
+<script src="src/recorder.js?v=0.7.10"></script>
+<script src="src/session.js?v=0.7.10"></script>
+<script src="src/persist.js?v=0.7.10"></script>
+<script src="app.js?v=0.7.10"></script>
+<script src="src/asphalt.js?v=0.7.10"></script>
+<script src="src/board.js?v=0.7.10"></script>
+<script src="board-ui.js?v=0.7.10"></script>
+<script src="src/nav.js?v=0.7.10"></script>
+<script src="lab.js?v=0.7.10"></script>
+<script src="guide-ui.js?v=0.7.10"></script>
+<script src="flatcal-ui.js?v=0.7.10"></script>
 </body>
 </html>

@@ -127,6 +127,11 @@ check('guard thresholds match the GUIDE tag (600 ms / 12 px / 1.5 s)', /maxPress
 
 // ---- version ----
 check('version 0.7.9 or later', (() => { const m = /SG\.VERSION = '(\d+)\.(\d+)\.(\d+)'/.exec(rd('src/config.js')); if (!m) return false; const [a, b, c] = m.slice(1).map(Number); return a > 0 || b > 7 || (b === 7 && c >= 9); })());
-check('index.html shows v0.7.9 or later everywhere it prints a version', !/0\.7\.[0-8]\b/.test(html));
+check('index.html shows v0.7.9 or later everywhere it prints a version', (() => {
+  // numeric comparison (0.7.10 > 0.7.9); only the visible version labels and ?v= cache-busters, not "v0.7.9:" history comments
+  const vs = [...html.matchAll(/(?:\?v=|>v|Toss v)(\d+)\.(\d+)\.(\d+)/g)].map(m => m.slice(1, 4).map(Number));
+  const ge = (v, min) => { for (let i = 0; i < 3; i++) { if (v[i] !== min[i]) return v[i] > min[i]; } return true; };
+  return vs.length >= 10 && vs.every(v => ge(v, [0, 7, 9]));
+})());
 
 console.log(pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
