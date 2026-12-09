@@ -56,7 +56,7 @@ End-over-end (pitch) >= 0.75 turn = "Impossible" (bonus, untested on hardware).
 
 
 ## v0.2 - Kickflip Lab (what changed and why)
-Open `.../skate/?lab` (or `#lab`, or the orange KICKFLIP LAB button). Lab = live |a| and roll-rate meters, a plain-language verdict
+Open `.../skate/?lab` (or `#lab`, or the small LAB tag in the top bar, left of the gear). Lab = live |a| and roll-rate meters, a plain-language verdict
 after every toss, a guided "throw 5 kickflips" calibration (learns flip sign + thresholds, saved in localStorage key
 `skatephone.cal.v1`, used by the game), and "Send data" (JSON of the rolling 60 s raw buffer + per-toss summaries + learned values).
 
@@ -284,3 +284,12 @@ Fix:
 - Result on the session: Varial Kickflip 19 -> 38, Varial Heelflip 7 -> 24, "Ollie" 39 -> 17 (replaying each throw window alone).
   His last toss (flip 397, yaw -140) was already Varial Kickflip and still is.
 Fixture `test/fixtures/dillon-varialkick-v075.json`, test `test/varial-v075.js`.
+
+
+## v0.7.6 - Lab tucked into the top bar
+
+For sharing the game link, the main screen should read as the game. The big orange KICKFLIP LAB button is removed from the bottom
+button stack (TRICK GUIDE and START stay). A small dark "LAB" pill with a faint orange outline sits in the top bar between the version
+text and the settings gear. Its tap target is 52 x 44 px (the pill itself is 40 x 26 px). It keeps the id `labBtn`, so it opens the Lab
+through `src/nav.js` exactly as before (and starts motion if the game has not started). `?lab` / `#lab` deep links are unchanged. Upload
+was already only inside the Lab. Test: `test/labtag-v076.js`.
