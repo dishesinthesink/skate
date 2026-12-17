@@ -38,11 +38,13 @@
     onState(s) { if ((s !== 'air' && s !== 'post') || engine.shown) setScreen(s); },
     onAirShown() { setScreen('air'); document.dispatchEvent(new Event('sg-air-shown')); },   // v0.7.8: GUIDE-tag tap guard
     onHop(h) {
-      if (h.shown) { msg(h.reason === 'hop' ? 'Tiny hop ignored (' + Math.round(h.airMs) + ' ms in the air). Toss it higher.' : 'Air time too long - cancelled.'); restoreLast(); }
-      setScreen('idle'); hooks.hop.forEach(f => f(h));
+      if (h.shown) msg(h.reason === 'hop' ? 'Tiny hop ignored (' + Math.round(h.airMs) + ' ms in the air). Toss it higher.' : 'Air time too long - cancelled.');
+      // v0.7.12: ALWAYS clear a pending IN THE AIR / CATCH IT call on a rejected toss (it used to stay up when there was no
+      // previous trick to restore, e.g. the first toss after a reload)
+      setScreen('idle'); clearAirCall(); hooks.hop.forEach(f => f(h));
     },
     onThrow(rec) { handleThrow(rec); hooks.throw.forEach(f => f(rec)); },
-    onBurst(rec) { if (!rec.palm) msg('Spin seen but no toss: ' + rec.reason); hooks.burst.forEach(f => f(rec)); }
+    onBurst(rec) { if (!rec.palm) msg('Spin seen but no toss: ' + rec.reason); if (engine.state !== 'air' && engine.state !== 'post') clearAirCall(); hooks.burst.forEach(f => f(rec)); }
   };
   const engine = new SG.Engine(cfg, handlers);
 
@@ -56,7 +58,22 @@
     if (state === 'air') { if (holding) $('sub').textContent = 'in the air\u2026'; else show('IN THE AIR', '', false); }
     if (state === 'post') { if (holding) $('sub').textContent = 'catch it\u2026'; else show('CATCH IT', '', false); }
   }
-  function restoreLast() { if (lastShown) show(lastShown.name, lastShown.sub, lastShown.bail); }
+  function restoreLast() { if (lastShown) show(lastShown.name, lastShown.sub, lastShown.bail); else showReady(); }
+  // v0.7.12: the resting text (before Start: TOSS IT; after Start: READY)
+  function showReady() {
+    if (running) show('READY', 'lay it flat in your palm, screen up, nose (top) forward - then toss', false);
+    else { $('trick').innerHTML = 'TOSS<br>IT'; $('sub').textContent = 'flat in your palm, screen up'; fit(); $('screen').classList.remove('bail'); }
+  }
+  const AIR_CALLS = ['IN THE AIR', 'CATCH IT'];
+  function showingAirCall() { return AIR_CALLS.indexOf($('trick').textContent.trim()) >= 0 || /^(in the air|catch it)\u2026$/.test($('sub').textContent); }
+  // v0.7.12: if the screen still shows an in-flight call but the engine is no longer tracking a toss, put back the last trick / READY
+  function clearAirCall() {
+    if (!showingAirCall()) return false;
+    const el = $('screen'); el.classList.remove('air', 'post');
+    if (AIR_CALLS.indexOf($('trick').textContent.trim()) >= 0) restoreLast();
+    else if (lastShown) $('sub').textContent = lastShown.sub || '';
+    return true;
+  }
   function fit() {
     const t = $('trick'), words = t.textContent.split(/\s+/);
     const longest = Math.max.apply(null, words.map(w => w.length)), lines = words.length;
@@ -187,9 +204,25 @@
     g.strokeStyle = '#f66'; [0, rec.landedAtMs].forEach(t => { g.beginPath(); g.moveTo(X(t), 0); g.lineTo(X(t), H); g.stroke(); });
     g.fillStyle = '#fff'; g.font = '14px sans-serif'; g.fillText('white |a|/g(0-4)  yellow α(short axis)  green β(roll, long axis)  pink γ(screen normal)  ±2000°/s', 6, 14);
   }
+  // v0.7.12 watchdog: an in-flight call (IN THE AIR / CATCH IT) must never outlive the toss. Clears it when the engine is not tracking a
+  // toss any more, and resets the engine if it has been 'in the air' far longer than any real toss (e.g. motion events stopped
+  // arriving mid-toss because Safari paused them during a zoom / tab switch).
+  let airSeenAt = null, lastEvAt = performance.now(), lastEvCount = 0;
+  function airWatchdog(now) {
+    if (evCount !== lastEvCount) { lastEvCount = evCount; lastEvAt = now; }
+    const inToss = engine.state === 'air' || engine.state === 'post';
+    if (!inToss) { airSeenAt = null; clearAirCall(); return; }
+    if (airSeenAt == null) airSeenAt = now;
+    const limit = (cfg.detect.maxAirMs || 3000) + (cfg.detect.postMs || 250) + (cfg.detect.burstMaxMs || 0) + 1000;
+    if (now - airSeenAt > limit || now - lastEvAt > 1500) {
+      engine.reset(); airSeenAt = null; setScreen('idle'); clearAirCall();
+      msg('Lost track of that toss - try again.');
+    }
+  }
   let lastC = 0, lastT = performance.now();
   setInterval(() => {
     const now = performance.now(); evRate = (evCount - lastC) / ((now - lastT) / 1000); lastC = evCount; lastT = now;
+    airWatchdog(now);
     if (!$('debug').hidden) $('live').textContent = engine.state + '  |a| ' + engine.live.aG.toFixed(2) + ' g  |ω| ' + engine.live.w.toFixed(0) + '°/s  rate ' + evRate.toFixed(0) + ' Hz  stance ' + cfg.stance + '  flipSign ' + cfg.flipSign + ' yawSign ' + cfg.yawBacksideSign;
   }, 250);
 
@@ -209,6 +242,6 @@
     try { localStorage.removeItem(SG.CAL_KEY); } catch (e) { /* ignore */ }
     syncInv(); save();
   }
-  window.SGApp = { cfg, engine, hooks, recorder, session, start, resetCfg, save, msg, isRunning: () => running, evHz: () => recorder.hz(), getLearned: () => learned, learnedFix, setLearned: L => { learned = L; try { localStorage.setItem(SG.CAL_KEY, JSON.stringify(L)); } catch (e) { /* ignore */ } } };
+  window.SGApp = { cfg, engine, hooks, clearAirCall, airWatchdog, showReady, recorder, session, start, resetCfg, save, msg, isRunning: () => running, evHz: () => recorder.hz(), getLearned: () => learned, learnedFix, setLearned: L => { learned = L; try { localStorage.setItem(SG.CAL_KEY, JSON.stringify(L)); } catch (e) { /* ignore */ } } };
   window.__SG = window.SGApp;
 })();

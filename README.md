@@ -360,3 +360,18 @@ Test: `test/guidenotebook-v0710.js`.
 - To fit it, the button is 68 x 44 px (was 58 x 40), growing to the left into the gap before the version text; the right edge and LAB / gear
   stay put. The notebook is 36 x 25 px (was 56 x 38). Header height is unchanged.
 Test: `test/guidelabel-v0711.js`.
+
+## v0.7.12 - no double-tap / pinch zoom lockout; "IN THE AIR" never gets stuck
+- Zoom lockout (`touchguard.js`, loaded first): iOS Safari ignores `user-scalable=no`, so a double tap or pinch could zoom the page and push
+  the gear off-screen. Now: `touch-action: manipulation` on every element (touch-action is not inherited; the Guide's 3D stage keeps
+  `touch-action: none`), Safari `gesturestart/change/end` and `dblclick` prevented, the second touchend of a double tap (< 300 ms) prevented
+  outside real controls (buttons / toggles / inputs / the 3D stage keep their clicks), two-finger touchmove prevented, and if the page is
+  still zoomed the viewport meta is re-applied to snap back to 1x. Scrolling is untouched (touchmove with one finger is never cancelled).
+  No text selection / long-press callout on the game UI; decorative layers (asphalt, deck, big text, notebook SVG) have `pointer-events: none`.
+- Stuck "IN THE AIR": a rejected toss (hop / "air too short", air too long) only restored the previous trick when `h.shown` was set and a
+  previous trick existed; on the first toss after a reload `restoreLast()` did nothing and IN THE AIR stayed. A spin burst rejected with
+  "air too short" never touched the headline at all. Now every rejected path calls `clearAirCall()`, which puts back the last trick or the
+  resting text (TOSS IT / READY). A 250 ms watchdog also clears a stale in-flight call when the engine is no longer tracking a toss, and
+  resets the engine if it has been in the air longer than any real toss or motion events stop for 1.5 s mid-toss.
+- Score: persisted across reloads (`skatephone.v1`), one award per detected throw, streak multiplier capped at x5. No double counting found.
+Test: `test/stuckair-v0712.js`.

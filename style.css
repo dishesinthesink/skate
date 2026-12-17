@@ -256,3 +256,16 @@ body.board-off .decklayer{opacity:0;visibility:hidden;transition:opacity .25s ea
 .guidetag .guidelbl{position:absolute;left:50%;top:auto;bottom:1px;transform:translate(-50%,0);width:auto;height:auto;border:0;border-radius:0;background:transparent;padding:0;
   white-space:nowrap;font-size:9px;font-weight:900;letter-spacing:.05em;line-height:1;color:#f6efdc;text-shadow:0 1px 2px rgba(0,0,0,.9),0 0 6px rgba(0,0,0,.7)}
 .guidetag:active .guidelbl{background:transparent}
+
+/* ---------- v0.7.12: no zoom / no selection on the game UI ----------
+   touch-action is NOT inherited, so html/body alone did not cover buttons and text: put manipulation (pan + tap, no double-tap
+   zoom) on every element. The Guide's 3D stage keeps touch-action:none (drag to orbit); overlays still scroll (pan is allowed). */
+*,*::before,*::after{touch-action:manipulation}
+html,body{-webkit-touch-callout:none;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+.gstage,.gstage *{touch-action:none}
+#screen,#screen *:not(.debug):not(.debug *){-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+/* decorative layers never capture touches */
+.road,.road *,.decklayer,.decklayer *,.deckimg,.nose,.trick,.sub,.guidetag svg,.guidetag svg *{pointer-events:none}
+/* if the page is ever zoomed / the viewport narrower than the header, keep the header controls reachable (wrap instead of overflowing) */
+header{min-width:0;flex-wrap:nowrap;max-width:100%}
+#gear{flex:none}
