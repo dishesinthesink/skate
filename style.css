@@ -269,3 +269,42 @@ html,body{-webkit-touch-callout:none;-webkit-text-size-adjust:100%;text-size-adj
 /* if the page is ever zoomed / the viewport narrower than the header, keep the header controls reachable (wrap instead of overflowing) */
 header{min-width:0;flex-wrap:nowrap;max-width:100%}
 #gear{flex:none}
+
+/* ---------- v0.7.13: the top bar fits 5-6 digit scores without pushing the gear off the right edge ----------
+   Cause: the header was a fixed flex row (16 px gaps, 30 px score). From a 4-digit score on a 390 px screen the row grew wider than the
+   screen and the gear slid past the right edge (at 72590: gear right edge 414 px on a 393 px iPhone). #screen clips it (overflow:hidden),
+   so document scrollWidth stayed == innerWidth, but the gear was cut off. Now: tighter gaps, the header uses part of the screen's side
+   padding, LAB / GUIDE tap targets trimmed slightly (still >= 44 px tall), and the score steps down in size from 5 digits (data-score-digits
+   is set by app.js). The LAB tag keeps margin-left:auto, so LAB + gear stay pinned to the right. */
+header{gap:clamp(5px,1.8vw,10px);padding:10px 0 0 4px;margin:0 -6px 0 0}
+header > *{flex-shrink:0}
+.stat{font-variant-numeric:tabular-nums}
+.stat span{font-variant-numeric:tabular-nums}
+.stat small{letter-spacing:.08em}
+.ver{letter-spacing:.03em}
+.guidetag{margin:0 -4px 0 0}
+.labtag{margin:0 -2px 0 auto;width:46px}
+#gear{margin-left:0}
+header[data-score-digits="5"] #score{font-size:28px}
+header[data-score-digits="6"] #score{font-size:25px}
+header[data-score-digits="7"] #score,header[data-score-digits="8"] #score,header[data-score-digits="9"] #score{font-size:22px}
+@media (max-width:380px){
+  header{gap:5px;margin:0 -8px;padding-left:0}
+  .labtag{width:44px;margin-right:0}
+  .guidetag{margin-right:-2px}
+  header[data-score-digits="5"] #score{font-size:25px}
+  header[data-score-digits="6"] #score{font-size:21px}
+  header[data-score-digits="7"] #score,header[data-score-digits="8"] #score,header[data-score-digits="9"] #score{font-size:19px}
+}
+@media (max-width:340px){
+  header{gap:4px}
+  .stat{font-size:26px}
+  .stat small{font-size:10px;letter-spacing:.04em}
+  .ver{font-size:10px}
+  header[data-score-digits="4"] #score,header[data-score-digits="5"] #score{font-size:22px}
+  header[data-score-digits="6"] #score{font-size:19px}
+  header[data-score-digits="7"] #score,header[data-score-digits="8"] #score,header[data-score-digits="9"] #score{font-size:17px}
+}
+/* no horizontal overflow / panning anywhere (iOS Safari can shift or shrink the viewport when content is wider than the screen) */
+html,body{overflow-x:hidden;max-width:100%;width:100%}
+#screen.screen{max-width:100%;overflow-x:hidden}

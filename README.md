@@ -375,3 +375,13 @@ Test: `test/guidelabel-v0711.js`.
   resets the engine if it has been in the air longer than any real toss or motion events stop for 1.5 s mid-toss.
 - Score: persisted across reloads (`skatephone.v1`), one award per detected throw, streak multiplier capped at x5. No double counting found.
 Test: `test/stuckair-v0712.js`.
+
+## v0.7.13 - top bar fits 5-6 digit scores (gear no longer cut off)
+- Cause: the top bar was a fixed-width flex row (16 px gaps, 30 px score). Once the saved score reached 4-5 digits, the row grew wider than
+  the screen and pushed the gear past the right edge (score 72590 on a 393 px iPhone: gear right edge at ~414 px). #screen clips it, so the
+  page never scrolled sideways, but the gear was cut off and looked "zoomed in". It was not a zoom: the score digits in Dillon's screenshot
+  are the same size as in a 1x render.
+- Fix: tighter header gaps, the header uses part of the screen's side padding on the right (and both sides on screens <= 380 px), the LAB tap
+  target is 46 px wide (44 on narrow screens, still 44 px tall), tabular numerals, and the score steps down from 5 digits
+  (app.js sets `data-score-digits` on the header). LAB + gear stay pinned right. html/body and #screen also get overflow-x: hidden.
+  Test: `test/header-v0713.js` (headless Chrome layout checks).

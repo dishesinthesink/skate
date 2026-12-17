@@ -235,13 +235,21 @@
     for (const x of SG.synth.makeStream(SG.synth.specForTrick(f, s, cfg, { seed: Math.floor(Math.random() * 1e6) }))) sim.push(x);
   });
 
-  syncInv(); populateCount(); fit(); $('score').textContent = score;
+  // v0.7.13: tell the header how many digits the score / streak have, so long scores step down in size and the gear stays on screen
+  function fitHeader() {
+    const hd = document.querySelector('header'); if (!hd) return;
+    hd.dataset.scoreDigits = String($('score').textContent).replace(/\D/g, '').length || 1;
+    hd.dataset.streakDigits = String($('streak').textContent).replace(/\D/g, '').length || 1;
+  }
+  if (window.MutationObserver) ['score', 'streak'].forEach(id => new MutationObserver(fitHeader).observe($(id), { childList: true, characterData: true, subtree: true }));
+
+  syncInv(); populateCount(); fit(); $('score').textContent = score; fitHeader();
   function resetCfg() {
     cfg.detect = JSON.parse(JSON.stringify(DEF.detect)); cfg.quant = JSON.parse(JSON.stringify(DEF.quant));
     cfg.flipSign = DEF.flipSign; cfg.yawBacksideSign = DEF.yawBacksideSign; cfg.stance = 'regular'; learned = null;
     try { localStorage.removeItem(SG.CAL_KEY); } catch (e) { /* ignore */ }
     syncInv(); save();
   }
-  window.SGApp = { cfg, engine, hooks, clearAirCall, airWatchdog, showReady, recorder, session, start, resetCfg, save, msg, isRunning: () => running, evHz: () => recorder.hz(), getLearned: () => learned, learnedFix, setLearned: L => { learned = L; try { localStorage.setItem(SG.CAL_KEY, JSON.stringify(L)); } catch (e) { /* ignore */ } } };
+  window.SGApp = { cfg, engine, hooks, fitHeader, clearAirCall, airWatchdog, showReady, recorder, session, start, resetCfg, save, msg, isRunning: () => running, evHz: () => recorder.hz(), getLearned: () => learned, learnedFix, setLearned: L => { learned = L; try { localStorage.setItem(SG.CAL_KEY, JSON.stringify(L)); } catch (e) { /* ignore */ } } };
   window.__SG = window.SGApp;
 })();
