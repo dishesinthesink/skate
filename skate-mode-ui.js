@@ -19,6 +19,13 @@
   let cdTimer = 0, cdN = 3, winStart = 0, winTimer = 0, goTimer = 0, toastTimer = 0;
   let resumePhase = null;          // overlay closed mid-countdown / mid-window: come back to 'ready'
   let starting = false;
+  let editingNames = false;         // v0.8.1: lobby name <input>s are mounted ONLY while editing
+  const releaseText = why => { try { if (SG.shakeUndo) SG.shakeUndo.release(why); } catch (e) { /* ignore */ } };
+  // v0.8.1: blur + clear the lobby name inputs before they are removed from the DOM (lets WebKit drop their undo context)
+  function unmountNameInputs() {
+    ['skName0', 'skName1'].forEach(id => { const el = $(id); if (!el) return; if (SG.shakeUndo) SG.shakeUndo.releaseField(el); });
+    releaseText('skate-unmount');
+  }
 
   // ---------- persistence (a match survives closing the overlay / an accidental reload) ----------
   function save() { try { localStorage.setItem(KEY, JSON.stringify({ state: S, resume: resumePhase })); } catch (e) { /* ignore */ } }
@@ -58,6 +65,7 @@
     if (App && App.setThrowSink) App.setThrowSink(sink);
     if (resumePhase) resumePhase = null;
     if (S.phase === 'countdown') S.phase = 'ready';
+    editingNames = false;
     render();
   }
   function hideOverlay() {
@@ -65,6 +73,9 @@
     stopTimers();
     if (S.phase === 'countdown' || S.phase === 'recording' || S.phase === 'review') { resumePhase = S.phase; S.phase = 'ready'; S.attempts = []; S.selected = null; }
     save();
+    unmountNameInputs();
+    editingNames = false;
+    $('skBody').querySelectorAll('input, textarea').forEach(el => el.remove());   // v0.8.1: no text field stays mounted in the closed overlay
     $('skateMode').hidden = true;
     document.body.classList.remove('inskate');
     if (App && App.setThrowSink) App.setThrowSink(null);
@@ -126,6 +137,7 @@
     if (starting || S.phase !== 'ready') return;
     starting = true;
     readNames();
+    releaseText('skate-countdown');
     const ok = await ensureMotion();
     starting = false;
     if (!ok) { $('skNote').textContent = 'Motion access is needed to detect tricks. Allow Motion & Orientation, then tap GET READY again.'; $('skNote').hidden = false; return; }
@@ -175,14 +187,16 @@
   }
   function act(name, arg) {
     switch (name) {
-      case 'start': readNames(); S = M.start(S); break;
+      case 'editnames': editingNames = true; break;
+      case 'donenames': readNames(); unmountNameInputs(); editingNames = false; break;
+      case 'start': readNames(); unmountNameInputs(); editingNames = false; releaseText('skate-start'); S = M.start(S); break;
       case 'ready': getReady(); return;
       case 'cancel': cancelCountdown(); return;
       case 'submit': if (phoneInAir()) return; S = M.submit(S); stopTimers(); break;
       case 'none': S = M.noTrick(S, S.phase === 'review'); stopTimers(); break;
       case 'retry': S = M.retrySet(S); break;
       case 'next': S = M.nextTurn(S); break;
-      case 'new': stopTimers(); S = M.reset(S); break;
+      case 'new': stopTimers(); unmountNameInputs(); editingNames = false; S = M.reset(S); break;
       case 'close': closeMode(); return;
       default: return;
     }
@@ -229,8 +243,12 @@
       case 'lobby':
         return '<div class="skcard sklobby"><div class="skh">PASS &amp; PLAY · ONE PHONE</div>' +
           '<p class="skp">Take turns: set a trick, the other player tries to match it. Miss a match and you get a letter. Spell <b>S.K.A.T.E.</b> and you lose.</p>' +
-          '<label class="sklbl" for="skName0">Player 1 (sets first)</label><input id="skName0" class="skinput" maxlength="16" value="' + esc(S.players[0].name) + '" autocomplete="off">' +
-          '<label class="sklbl" for="skName1">Player 2</label><input id="skName1" class="skinput" maxlength="16" value="' + esc(S.players[1].name) + '" autocomplete="off">' +
+          (editingNames
+            ? '<label class="sklbl" for="skName0">Player 1 (sets first)</label><input id="skName0" class="skinput" maxlength="16" value="' + esc(S.players[0].name) + '" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" enterkeyhint="next">' +
+              '<label class="sklbl" for="skName1">Player 2</label><input id="skName1" class="skinput" maxlength="16" value="' + esc(S.players[1].name) + '" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" enterkeyhint="done">' +
+              btn('donenames', 'DONE', 'ghost')
+            : '<div class="sknames">' + [0, 1].map(i => '<div class="sknamechip"><small>PLAYER ' + (i + 1) + (i === 0 ? ' · SETS FIRST' : '') + '</small><b>' + esc(S.players[i].name) + '</b></div>').join('<span class="skvs">VS</span>') + '</div>' +
+              btn('editnames', 'EDIT NAMES', 'ghost')) +
           btn('start', 'START MATCH', 'primary big') + '</div>';
       case 'ready': {
         const match = S.role === 'match';
@@ -303,12 +321,23 @@
     root.dataset.phase = S.phase;
     $('skBoard').innerHTML = scoreboard();
     const bodyEl = $('skBody');
+    if (!(S.phase === 'lobby' && editingNames)) unmountNameInputs();    // v0.8.1: name inputs never survive outside the lobby edit view
     const keepScroll = bodyEl.scrollTop;
     bodyEl.innerHTML = body();
     bodyEl.scrollTop = keepScroll;
     bodyEl.querySelectorAll('[data-act]').forEach(b => b.addEventListener('click', () => act(b.dataset.act)));
     bodyEl.querySelectorAll('.skbanner').forEach(b => deliberate(b, () => pickBanner(+b.dataset.id)));
-    ['skName0', 'skName1'].forEach(id => { const el = $(id); if (el) el.addEventListener('change', () => { readNames(); save(); $('skBoard').innerHTML = scoreboard(); }); });
+    ['skName0', 'skName1'].forEach((id, i) => {
+      const el = $(id); if (!el) return;
+      el.addEventListener('input', () => { readNames(); save(); $('skBoard').innerHTML = scoreboard(); });
+      el.addEventListener('change', () => { readNames(); save(); $('skBoard').innerHTML = scoreboard(); });
+      el.addEventListener('keydown', e => {
+        if (e.key !== 'Enter') return;
+        e.preventDefault();
+        if (i === 0 && $('skName1')) { $('skName1').focus(); return; }
+        act('donenames');
+      });
+    });
     if (S.phase === 'recording') paintTimer(remaining());
     $('skNew').hidden = S.phase === 'lobby';
   }

@@ -429,3 +429,11 @@ html,body{overflow-x:hidden;max-width:100%;width:100%}
   .sktv{font-size:34px}
   .skbanner .skbn{font-size:21px}
 }
+
+/* ---------- v0.8.1: S.K.A.T.E. lobby shows player names as plain chips; the name <input>s are only mounted after EDIT NAMES
+   and are removed from the DOM on DONE / START MATCH / leaving, so no text field lingers during play (iOS Shake to Undo). ---------- */
+.sknames{display:flex;align-items:stretch;gap:6px;margin:10px 0 2px}
+.sknamechip{flex:1;min-width:0;background:#f6efdc;color:#1a1208;border-radius:12px;padding:8px 12px;box-shadow:0 3px 0 rgba(0,0,0,.5)}
+.sknamechip small{display:block;font-size:9px;font-weight:900;letter-spacing:.06em;opacity:.65;white-space:nowrap}
+.sknamechip b{display:block;font-size:20px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sknames .skvs{align-self:center;color:#fff}

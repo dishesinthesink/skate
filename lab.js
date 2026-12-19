@@ -236,7 +236,7 @@
   }
   async function copyText(text, okMsg) {
     try { await navigator.clipboard.writeText(text); return true; } catch (e) {
-      const ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select();
+      const ta = document.createElement('textarea'); ta.setAttribute('data-sg-copy', ''); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select();
       let ok = false; try { ok = document.execCommand('copy'); } catch (e2) { ok = false; } ta.remove(); return ok;
     }
   }

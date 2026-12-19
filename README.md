@@ -397,3 +397,12 @@ Test: `test/stuckair-v0712.js`.
 - Rules: failed set passes the set (no letter, Try Again option); clean match -> matcher sets next; missed match -> letter; 5 letters loses.
 - While the overlay is open, detected tosses go to S.K.A.T.E. (`SGApp.setThrowSink`) and never change free-skate score / streak / history.
 - Test: `test/skatemode-v080.js`.
+
+## v0.8.1 - fewer iOS "Shake to Undo" pop-ups during tosses
+- `shakeundo.js`: `SG.shakeUndo.release()` blurs a focused text field, clears text selections and removes a leftover Lab copy textarea.
+  Called on free-skate START (`sg-started`), on every overlay open/close (`src/nav.js`), when a S.K.A.T.E. match or countdown starts,
+  and when the page is hidden. `beforeinput` `historyUndo` / `historyRedo` is cancelled while play is active (free skate running or a
+  S.K.A.T.E. countdown / recording window) unless a text field is actually focused.
+- S.K.A.T.E. lobby shows Player 1 / Player 2 as plain name chips with an EDIT NAMES button. The name inputs are mounted only while
+  editing and are blurred and removed from the DOM on DONE, START MATCH, New Match and closing the overlay.
+- Test: `test/shakeundo-v081.js`.

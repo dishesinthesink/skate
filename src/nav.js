@@ -11,8 +11,12 @@
   function register(name, api) { overlays[name] = api; }
   const depth = () => stack.length;
 
+  // v0.8.1: every overlay transition lets go of any focused text field / text selection (iOS Shake to Undo)
+  function releaseText() { try { if (SG.shakeUndo) SG.shakeUndo.release('nav'); } catch (e) { /* ignore */ } }
+
   function push(name) {
     if (stack.indexOf(name) >= 0) return;
+    releaseText();
     stack.push(name);
     overlays[name].show();
     try { history.pushState({ sgNav: stack.slice() }, ''); } catch (e) { /* file:// or sandboxed */ }
@@ -27,6 +31,7 @@
   }
   function syncTo(target) {
     // close overlays that are no longer in `target` (from the top), open ones that are missing
+    if (stack.length && target.indexOf(stack[stack.length - 1]) < 0) releaseText();
     while (stack.length && target.indexOf(stack[stack.length - 1]) < 0) { const n = stack.pop(); overlays[n].hide(); }
     for (const n of target) if (stack.indexOf(n) < 0 && overlays[n]) { stack.push(n); overlays[n].show(); }
   }
