@@ -308,3 +308,124 @@ header[data-score-digits="7"] #score,header[data-score-digits="8"] #score,header
 /* no horizontal overflow / panning anywhere (iOS Safari can shift or shrink the viewport when content is wider than the screen) */
 html,body{overflow-x:hidden;max-width:100%;width:100%}
 #screen.screen{max-width:100%;overflow-x:hidden}
+
+/* ---------- v0.8.0: S.K.A.T.E. multiplayer mode (Phase 1: local pass-and-play) ----------
+   Entry pill: second row of the main screen, top-right, opposite the Board on/off toggle. The top header bar is untouched. */
+.skatebtn{position:absolute;right:-10px;top:4px;z-index:3;display:flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;padding:0 4px;border:0;background:transparent;color:#fff;
+  -webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.skatebtn span{display:flex;align-items:center;justify-content:center;height:30px;padding:0 12px;border-radius:15px;background:#ff7a1a;color:#1a1208;
+  font-size:13px;font-weight:900;letter-spacing:.08em;white-space:nowrap;box-shadow:0 3px 0 rgba(0,0,0,.6),inset 0 0 0 1px rgba(255,255,255,.25);text-shadow:none}
+.skatebtn:active span{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.6)}
+
+.skatemode{position:fixed;inset:0;z-index:22;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;color:#fff;font-size:15px;
+  padding:0 14px calc(env(safe-area-inset-bottom, 0px) + 24px);
+  background-color:#1b1b1e;background-image:radial-gradient(ellipse 120% 70% at 50% 0%,rgba(255,255,255,.045),rgba(255,255,255,0) 60%),linear-gradient(180deg,#232326,#17171a)}
+.skatemode[hidden]{display:none}
+.skatemode,.skatemode *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.skatemode input{-webkit-user-select:text;user-select:text}
+.skhead .labtitle{letter-spacing:.12em;color:#ffb27a}
+.skhead button.sknew{margin-left:auto;font-size:13px;white-space:nowrap;font-weight:900;letter-spacing:.06em;text-transform:uppercase;background:rgba(255,255,255,.1)}
+.skhead button.sknew[hidden]{display:none}
+.skbody{display:flex;flex-direction:column;gap:10px}
+
+/* scoreboard */
+.skboardwrap{position:sticky;top:calc(env(safe-area-inset-top, 0px) + 64px);z-index:5;margin-bottom:10px}
+.skboard{display:flex;align-items:stretch;gap:6px}
+.skpl{flex:1;min-width:0;background:rgba(255,255,255,.07);border-radius:14px;padding:8px 10px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.09);border-top:4px solid transparent}
+.skpl.turn{background:rgba(255,122,26,.16);box-shadow:inset 0 0 0 2px #ff7a1a}
+.skpl.out{opacity:.55}
+.skpn{display:flex;align-items:baseline;gap:6px;min-width:0}
+.sknm{font-weight:900;font-size:16px;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.skrole{font-size:9px;font-weight:900;letter-spacing:.1em;color:#7fe3ff;flex:none}
+.skpips{display:flex;gap:3px;align-items:center;margin-top:4px;font-size:17px;font-weight:900}
+.skpips b{color:rgba(255,255,255,.22)}
+.skpips b.on{color:#ff4a3a;text-shadow:0 0 8px rgba(255,60,40,.6)}
+.skpips i{font-style:normal;color:rgba(255,255,255,.2);font-size:12px}
+.skturnlbl{font-size:10px;font-weight:900;letter-spacing:.12em;color:#ffb27a;margin-top:3px}
+.skvs{align-self:center;font-weight:900;font-size:12px;opacity:.5}
+
+/* cards & buttons */
+.skcard{background:rgba(255,255,255,.07);border-radius:18px;padding:16px 14px;box-shadow:0 4px 0 rgba(0,0,0,.5),inset 0 0 0 1px rgba(255,255,255,.09)}
+.skh{font-weight:900;letter-spacing:.14em;font-size:12px;color:#7fe3ff;margin-bottom:6px}
+.skp{line-height:1.4;margin:6px 0 12px;font-size:15px}
+.sklbl{display:block;font-weight:900;font-size:12px;letter-spacing:.1em;text-transform:uppercase;opacity:.8;margin:10px 0 4px}
+.skinput{display:block;width:100%;font-size:20px;font-weight:900;padding:12px;border-radius:12px;border:0;background:#f6efdc;color:#1a1208}
+.skbtn{display:block;width:100%;min-height:50px;margin-top:10px;padding:12px 14px;border:0;border-radius:16px;font-size:17px;font-weight:900;letter-spacing:.06em;text-transform:uppercase;color:#fff;background:rgba(255,255,255,.14);box-shadow:0 4px 0 rgba(0,0,0,.55)}
+.skbtn.big{font-size:21px;min-height:62px}
+.skbtn.primary{background:#ff7a1a;color:#1a1208}
+.skbtn.warn{background:#ffd24a;color:#1a1208}
+.skbtn.ghost{background:rgba(255,255,255,.1);color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.2)}
+.skbtn:active{transform:translateY(2px);box-shadow:0 2px 0 rgba(0,0,0,.55)}
+.sknote{background:rgba(190,60,40,.4);border-radius:10px;padding:8px 10px;font-size:14px}
+.sknote[hidden]{display:none}
+
+/* ready */
+.skready{text-align:center}
+.skwho{font-weight:900;font-size:30px;text-transform:uppercase;line-height:1.05;font-family:"Arial Black","Helvetica Neue",Impact,sans-serif}
+.skwhoset{font-size:26px;overflow-wrap:anywhere}
+.sksetlbl{display:inline-block;margin-top:8px;font-weight:900;font-size:20px;letter-spacing:.1em;color:#7fe3ff}
+.sktarget{margin:10px 0 4px;padding:10px;border-radius:14px;background:#f6efdc;color:#1a1208;transform:rotate(-1deg);box-shadow:0 4px 0 rgba(0,0,0,.5)}
+.sktarget small{display:block;font-weight:900;font-size:11px;letter-spacing:.16em;opacity:.7}
+.sktarget b{display:block;font-weight:900;font-size:30px;line-height:1.05;font-family:"Arial Black","Helvetica Neue",Impact,sans-serif;overflow-wrap:anywhere}
+
+/* countdown */
+.skcountwrap{text-align:center;padding:18px 0 10px}
+.skcountrole{font-weight:900;font-size:18px;letter-spacing:.08em;color:#7fe3ff}
+.skcount{font-weight:900;font-size:min(52vw,240px);line-height:1;font-family:"Arial Black","Helvetica Neue",Impact,sans-serif;color:#ffb27a;text-shadow:0 8px 0 rgba(0,0,0,.6);margin:6px 0;animation:skpop .35s ease-out}
+.skcountprompt{font-weight:900;font-size:18px;text-transform:uppercase;letter-spacing:.04em;margin-bottom:16px}
+.skcountwrap .skbtn{max-width:220px;margin:10px auto 0}
+@keyframes skpop{from{transform:scale(1.35);opacity:.3}to{transform:scale(1);opacity:1}}
+.skgo{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;pointer-events:none;
+  font-weight:900;font-size:min(40vw,200px);font-family:"Arial Black","Helvetica Neue",Impact,sans-serif;color:#5fff9a;text-shadow:0 8px 0 rgba(0,0,0,.7),0 0 40px rgba(0,0,0,.8);
+  background:rgba(0,0,0,.35)}
+.skgo[hidden]{display:none}
+.skgo.pop{animation:skgo .9s ease-out forwards}
+@keyframes skgo{0%{transform:scale(.5);opacity:0}20%{transform:scale(1.1);opacity:1}75%{opacity:1}100%{transform:scale(1);opacity:0}}
+
+/* recording */
+.skrecrole{text-align:center;font-weight:900;font-size:20px;text-transform:uppercase}
+.skrecrole .skt{display:inline-block;padding:6px 16px;border-radius:12px;background:#f6efdc;color:#1a1208;transform:rotate(-1deg);font-size:24px;font-family:"Arial Black","Helvetica Neue",Impact,sans-serif}
+.sktimer{display:grid;grid-template-columns:1fr auto;align-items:end;gap:2px 10px;background:rgba(0,0,0,.35);border-radius:14px;padding:8px 12px}
+.sktl{font-size:11px;font-weight:900;letter-spacing:.14em;opacity:.75;align-self:center}
+.sktv{font-weight:900;font-size:40px;line-height:1;font-variant-numeric:tabular-nums;color:#7fe3ff}
+.sktv small{font-size:18px;margin-left:2px}
+.sktimer.low .sktv{color:#ff5a45}
+.skbar{grid-column:1/-1;height:10px;border-radius:5px;background:rgba(255,255,255,.12);overflow:hidden}
+.skbar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#ff7a1a,#ffd24a);border-radius:5px}
+.sktimer.low .skbar i{background:#ff5a45}
+.sktimesup{text-align:center;font-weight:900;font-size:19px;text-transform:uppercase;color:#ffd24a;background:rgba(0,0,0,.35);border-radius:14px;padding:12px}
+.sktoast{text-align:center;font-weight:900;font-size:14px;text-transform:uppercase;letter-spacing:.04em;color:rgba(255,255,255,.75);background:rgba(120,20,30,.55);border-radius:10px;padding:8px}
+.sktoast[hidden]{display:none}
+.sktoast.pop{animation:skpop .25s ease-out}
+.sklistlbl{font-weight:900;font-size:12px;letter-spacing:.14em;opacity:.8;margin-top:2px}
+.sklistlbl small{letter-spacing:.04em;font-weight:700;opacity:.7;text-transform:lowercase}
+.skempty{text-align:center;padding:22px 10px;border:2px dashed rgba(255,255,255,.2);border-radius:14px;font-weight:800;opacity:.7;text-transform:uppercase;font-size:14px}
+.skbanners{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+/* trick banners: chunky torn-paper / zine stickers */
+.skbanner{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;min-height:64px;text-align:left;border:0;padding:12px 16px 12px 18px;
+  color:#1a1208;background:#f6efdc;box-shadow:0 4px 0 rgba(0,0,0,.6);transform:rotate(-.6deg);
+  clip-path:polygon(0 8%,3% 0,9% 7%,16% 1%,24% 8%,33% 0,41% 7%,50% 2%,58% 8%,67% 0,75% 7%,84% 1%,92% 7%,100% 2%,100% 92%,96% 100%,88% 93%,80% 99%,71% 92%,62% 100%,54% 93%,45% 99%,37% 92%,28% 100%,20% 93%,12% 99%,4% 92%,0 97%)}
+.skbanner.alt{transform:rotate(.6deg);background:#efe6cf}
+.skbanner .skbn{font-weight:900;font-size:24px;line-height:1.05;font-family:"Arial Black","Helvetica Neue",Impact,sans-serif;overflow-wrap:anywhere;padding-right:84px}
+.skbanner .skbs{font-size:12px;font-weight:800;opacity:.7}
+.skbanner.match{background:#b9f5c9;box-shadow:0 4px 0 rgba(0,60,20,.6)}
+.skbanner.sel{background:#ffd9b8;box-shadow:inset 0 0 0 5px #ff7a1a,0 4px 0 rgba(0,0,0,.6)}
+.skbanner .skmatch{position:absolute;right:12px;top:12px;font-size:12px;font-weight:900;letter-spacing:.08em;padding:4px 8px;border-radius:8px;background:#1faa55;color:#fff;transform:rotate(3deg)}
+.skbanner .sksel{position:absolute;right:12px;bottom:10px;font-size:11px;font-weight:900;letter-spacing:.08em;padding:3px 7px;border-radius:8px;background:#ff7a1a;color:#1a1208}
+.skactions{position:sticky;bottom:0;padding:6px 0 calc(env(safe-area-inset-bottom, 0px) + 4px);background:linear-gradient(180deg,rgba(23,23,26,0),rgba(23,23,26,.96) 30%)}
+.skhint{text-align:center;font-weight:800;font-size:14px;opacity:.75;padding:10px 4px}
+
+/* results / victory */
+.skresult,.skvictory{text-align:center}
+.skrtitle{font-weight:900;font-size:30px;line-height:1.05;text-transform:uppercase;font-family:"Arial Black","Helvetica Neue",Impact,sans-serif;overflow-wrap:anywhere}
+.skresult.ok .skrtitle{color:#5fff9a}.skresult.bad .skrtitle{color:#ff8a75}.skresult.set .skrtitle{color:#ffb27a}
+.skletter{display:inline-block;color:#ff4a3a;font-size:24px}
+.skvtrophy{font-size:54px;color:#ffd24a;line-height:1}
+.skvictory .skrtitle{color:#ffd24a}
+.sksum{display:flex;justify-content:center;gap:18px;font-weight:800;margin:6px 0}
+.sklog{text-align:left;margin:8px auto;padding-left:26px;max-width:320px;font-size:14px;line-height:1.5;opacity:.9}
+@media (max-height:700px){
+  .skcount{font-size:min(44vw,180px)}
+  .sktv{font-size:34px}
+  .skbanner .skbn{font-size:21px}
+}

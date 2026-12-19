@@ -385,3 +385,15 @@ Test: `test/stuckair-v0712.js`.
   target is 46 px wide (44 on narrow screens, still 44 px tall), tabular numerals, and the score steps down from 5 digits
   (app.js sets `data-score-digits` on the header). LAB + gear stay pinned right. html/body and #screen also get overflow-x: hidden.
   Test: `test/header-v0713.js` (headless Chrome layout checks).
+
+## v0.8.0 - S.K.A.T.E. multiplayer mode (Phase 1: local pass-and-play)
+- New orange `S.K.A.T.E.` pill on the main screen, second row top-right (opposite the Board on/off toggle). The top bar is unchanged.
+  Same deliberate-tap + 1.5 s post-toss guard as the GUIDE tag / board toggle. Opens through `SG.nav`, so Back / swipe-back closes it.
+- `src/skate-mode.js`: pure, JSON-serialisable S.K.A.T.E. state machine (players, letters, setter, turn, role, challenge, phase, attempts,
+  log, winner) with `toJSON` / `fromJSON`, ready for Phase 2 challenge links.
+- `skate-mode-ui.js`: lobby (edit names) -> ready -> 3, 2, 1 countdown ("Hold phone flat, screen up") -> GO! + 30 s window. Landed tosses
+  become tappable torn-paper banners (newest first, attempt #, air time, approx height in inches); bails show a short "Bailed" toast.
+  Tap a banner, then SUBMIT. Time-up keeps landed banners selectable. Match banners get a green MATCH! badge.
+- Rules: failed set passes the set (no letter, Try Again option); clean match -> matcher sets next; missed match -> letter; 5 letters loses.
+- While the overlay is open, detected tosses go to S.K.A.T.E. (`SGApp.setThrowSink`) and never change free-skate score / streak / history.
+- Test: `test/skatemode-v080.js`.

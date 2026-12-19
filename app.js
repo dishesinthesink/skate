@@ -41,7 +41,7 @@
       if (h.shown) msg(h.reason === 'hop' ? 'Tiny hop ignored (' + Math.round(h.airMs) + ' ms in the air). Toss it higher.' : 'Air time too long - cancelled.');
       // v0.7.12: ALWAYS clear a pending IN THE AIR / CATCH IT call on a rejected toss (it used to stay up when there was no
       // previous trick to restore, e.g. the first toss after a reload)
-      setScreen('idle'); clearAirCall(); hooks.hop.forEach(f => f(h));
+      setScreen('idle'); clearAirCall(); if (throwSink && throwSink.onHop) { try { throwSink.onHop(h); } catch (e) { /* ignore */ } } hooks.hop.forEach(f => f(h));
     },
     onThrow(rec) { handleThrow(rec); hooks.throw.forEach(f => f(rec)); },
     onBurst(rec) { if (!rec.palm) msg('Spin seen but no toss: ' + rec.reason); if (engine.state !== 'air' && engine.state !== 'post') clearAirCall(); hooks.burst.forEach(f => f(rec)); }
@@ -87,11 +87,22 @@
   }
   function msg(m) { $('msg').textContent = m || ''; }
 
+  // v0.8.0: while the S.K.A.T.E. overlay is open it takes the detected tosses / hops (SGApp.setThrowSink), so free-skate
+  // score, streak, best and history are untouched. The Lab's session capture still records every throw.
+  let throwSink = null;
+  function setThrowSink(sink) { throwSink = sink || null; }
   function handleThrow(rec) {
     rec.config = { stance: cfg.stance, flipSign: cfg.flipSign, yawBacksideSign: cfg.yawBacksideSign };
     if (pendingCal) { calibrate(rec); }
     const r = rec.result;
     lastRec = rec;
+    if (throwSink) {
+      if (!$('rec').checked) rec.samples = [];
+      throws.push(rec); if (throws.length > 60) throws.shift();
+      try { throwSink.onThrow(rec); } catch (e) { /* ignore */ }
+      populateCount(); drawPlot(rec);
+      return;
+    }
     if (!$('rec').checked) rec.samples = [];
     throws.push(rec); if (throws.length > 60) throws.shift();
     const sub = [r.sub, r.landing === 'sloppy' ? 'sketchy landing' : ''].filter(Boolean).join(' · ');
@@ -250,6 +261,6 @@
     try { localStorage.removeItem(SG.CAL_KEY); } catch (e) { /* ignore */ }
     syncInv(); save();
   }
-  window.SGApp = { cfg, engine, hooks, fitHeader, clearAirCall, airWatchdog, showReady, recorder, session, start, resetCfg, save, msg, isRunning: () => running, evHz: () => recorder.hz(), getLearned: () => learned, learnedFix, setLearned: L => { learned = L; try { localStorage.setItem(SG.CAL_KEY, JSON.stringify(L)); } catch (e) { /* ignore */ } } };
+  window.SGApp = { cfg, engine, hooks, setThrowSink, getThrowSink: () => throwSink, fitHeader, clearAirCall, airWatchdog, showReady, recorder, session, start, resetCfg, save, msg, isRunning: () => running, evHz: () => recorder.hz(), getLearned: () => learned, learnedFix, setLearned: L => { learned = L; try { localStorage.setItem(SG.CAL_KEY, JSON.stringify(L)); } catch (e) { /* ignore */ } } };
   window.__SG = window.SGApp;
 })();
