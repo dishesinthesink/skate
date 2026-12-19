@@ -51,7 +51,7 @@
       if (rule) { name = rule.name; sub = rule.sub || ''; pts = rule.pts; }
       else {
         const spin = Math.abs(S.n) * 180, dir = S.n > 0 ? 'backside' : 'frontside';
-        if (F.n === 0) name = spin + ' Shove-It';
+        if (F.n === 0) name = (S.n < 0 ? 'Frontside ' : '') + spin + ' Shove-It';
         else name = (S.n ? spin + ' ' : '') + flipBase(F.n);
         sub = S.n ? dir + ' ' + spin : '';
         const f = cfg.fallbackPts;

@@ -71,10 +71,13 @@
       const mt = rec.match !== undefined ? rec.match : matchOf(rec);
       const cls = mt === 'MATCH' ? 'yes' : mt === 'MISS' ? 'no' : 'na';
       const bailedSame = mt === 'MISS' && detected && r.landing === 'bail' && r.attempt === rec.intended;
-      const txt = rec.stray ? 'stray blip - not a throw' : mt ? (bailedSame ? 'MISS (right trick, bailed)' : mt === 'MATCH' && r.landing === 'sloppy' ? 'MATCH (sloppy landing)' : mt) : 'no check';
+      const txt = rec.stray ? 'stray blip - not a throw'
+        : mt === 'MISS' ? (bailedSame ? 'MISS (right trick, bailed) — recorded' : 'MISS — recorded')
+        : mt === 'MATCH' ? (r.landing === 'sloppy' ? 'MATCH (sloppy landing)' : 'MATCH')
+        : 'RECORDED';
       matchHtml = '<div class="match ' + cls + '">' + esc(txt) + '</div>';
       const detTxt = !detected ? 'spin seen, toss not detected' : (r.landing === 'bail' ? 'BAILED' + (r.attempt ? ' (tried ' + r.attempt + ')' : '') : r.name);
-      rows.unshift(['Attempting', rec.intended + (mt ? '   → detected: ' + detTxt : '')]);
+      rows.unshift(['Attempting', rec.intended + '   → detected: ' + detTxt]);
     }
     $('verdict').className = 'card verdict ' + (detected ? 'ok' : 'no');
     $('verdict').innerHTML = '<div class="vt">' + esc(title) + '</div><div class="vbig">' + esc(detected ? r.name : 'no toss') + '</div>' + matchHtml +
@@ -138,31 +141,42 @@
     App.recorder.event({ id: rec.id, kind: rec.kind, detected: rec.detected, tStart: rec.tStart, tEnd: rec.tEnd, name: rec.result.name,
       intended: rec.intended, match: rec.match });
     verdict(rec); showCal(rec); showTally(); updateSessionInfo(); persistSoon();
-    $('labMsg').textContent = rec.detected === 'none' ? 'Spin seen but no toss. ' + rec.reason : 'Toss recorded.';
+    $('labMsg').textContent = rec.detected === 'none' ? 'Spin seen (no free-fall) — recorded #' + labThrows.length + ' in session. ' + rec.reason : 'Toss recorded (#' + labThrows.length + ' in session).';
   }
   App.hooks.throw.push(onToss);
   App.hooks.burst.push(onToss);
   App.hooks.hop.push(h => { $('labMsg').textContent = h.reason === 'hop' ? 'Free-fall seen but only ' + Math.round(h.airMs) + ' ms (min ' + D().minAirMs + ' ms).' : 'Air time over the limit - cancelled.'; });
 
   // ---------- calibration ----------
+  function calLabel() { return intended && intended !== 'Other' ? intended.toUpperCase() : (intended === 'Other' ? 'TOSS' : 'KICKFLIP'); }
+  function itemDot(it) {
+    if (Math.abs(it.flipDeg || 0) >= 100) return sgn(it.flipDeg) + '°';
+    if (Math.abs(it.yawDeg || 0) >= 90) return sgn(it.yawDeg) + '°';
+    if (it.airMs != null) return Math.round(it.airMs) + 'ms';
+    return '✓';
+  }
   function dots() {
-    $('calProg').innerHTML = [0, 1, 2, 3, 4].map(i => '<span class="' + (items[i] ? 'on' : '') + '">' + (items[i] ? sgn(items[i].flipDeg) + '°' : (i + 1)) + '</span>').join('');
+    $('calProg').innerHTML = [0, 1, 2, 3, 4].map(i => '<span class="' + (items[i] ? 'on' : '') + '">' + (items[i] ? itemDot(items[i]) : (i + 1)) + '</span>').join('');
   }
   $('calStart').addEventListener('click', () => {
     if (!App.isRunning()) App.start();
     items = []; calActive = true; cfg.stance = $('labStance').value; App.save(); dots();
-    $('calOut').textContent = 'Throw ' + (SG.intendedFlipDir(intended) !== 0 ? intended.toUpperCase() : 'KICKFLIP') + ' #1 of 5 now (stance: ' + cfg.stance + ').' +
-      (SG.intendedFlipDir(intended) === 0 ? ' Tip: pick Kickflip or Heelflip in "Trick I\'m attempting" first so the flip direction is learned correctly.' : '');
+    const isFlip = SG.intendedFlipDir(intended) !== 0;
+    $('calOut').textContent = 'Throw ' + calLabel() + ' #1 of 5 now (stance: ' + cfg.stance + ').' +
+      (!isFlip ? ' (Note: all tosses are already recorded automatically for Upload data; this calibrates toss-detection thresholds.)' : '');
   });
   $('labStance').addEventListener('change', e => { cfg.stance = e.target.value; App.save(); });
   $('calUndo').addEventListener('click', () => { items.pop(); dots(); });
   function showCal(rec) {
     if (!calActive) return;
-    const m = rec.measure;
-    if (Math.abs(m.flipDeg) < 100) { $('calOut').textContent = 'That one only rolled ' + sgn(m.flipDeg) + '° - not counted. Flick it round its long axis harder and throw again.'; return; }
-    items.push({ flipDeg: m.flipDeg, airMs: rec.detected === 'freefall' ? m.airMs : null, airP80G: rec.detected === 'freefall' ? m.airP80G : null, minAG: m.minAG, peakGamma: m.peakGamma, peakRoll: m.peakBeta });
+    const m = rec.measure || rec.burst;
+    if (!m) return;
+    const needsFlip = !intended || SG.intendedFlipDir(intended) !== 0;
+    if (needsFlip && Math.abs(m.flipDeg) < 100) { $('calOut').textContent = 'That one only rolled ' + sgn(m.flipDeg) + '° - not counted for flip calibration (still recorded for Upload data). Flick it round its long axis harder and throw again.'; return; }
+    if (!needsFlip && rec.detected === 'none' && Math.abs(m.yawDeg || 0) < 90 && Math.abs(m.flipDeg || 0) < 100) { $('calOut').textContent = 'No toss detected on that one (still recorded for Upload data). Toss it higher and try again.'; return; }
+    items.push({ flipDeg: m.flipDeg, yawDeg: m.yawDeg, airMs: rec.detected === 'freefall' ? m.airMs : null, airP80G: rec.detected === 'freefall' ? m.airP80G : null, minAG: m.minAG, peakGamma: m.peakGamma, peakRoll: m.peakBeta });
     dots();
-    if (items.length < 5) { $('calOut').textContent = 'Got it (' + sgn(m.flipDeg) + '°). Throw ' + (SG.intendedFlipDir(intended) !== 0 ? intended.toUpperCase() : 'KICKFLIP') + ' #' + (items.length + 1) + ' of 5.'; return; }
+    if (items.length < 5) { $('calOut').textContent = 'Got it (' + itemDot(items[items.length - 1]) + '). Throw ' + calLabel() + ' #' + (items.length + 1) + ' of 5.'; return; }
     calActive = false;
     const L = SG.learnFromThrows(items, cfg.stance, intended, cfg.flipSign);
     if (L.error) { $('calOut').textContent = L.error; return; }
@@ -175,7 +189,7 @@
       '  kickflip = roll sensor sign ' + (L.flipSign * (L.stance === 'goofy' ? -1 : 1) > 0 ? '+' : '-') + '  (median ' + L.medianFlipDeg + '°, ' + Math.round(L.consistency * 100) + '% same direction)\n' +
       '  free-fall enter < ' + (L.ffEnterG != null ? L.ffEnterG : D().ffEnterG + ' (unchanged)') + ' g, exit > ' + (L.ffExitG != null ? L.ffExitG : D().ffExitG + ' (unchanged)') + ' g\n' +
       '  minimum air time ' + (L.minAirMs != null ? L.minAirMs : D().minAirMs + ' (unchanged)') + ' ms\n' +
-      '  flip counts from ' + Math.round(L.flipMin * 360) + '° of roll, rotation burst starts at ' + L.burstEnterDps + ' °/s' + (L.notes && L.notes.length ? '\n  ! ' + L.notes.join('\n  ! ') : '')
+      '  flip counts from ' + (L.flipMin != null ? Math.round(L.flipMin * 360) + '°' : Math.round(cfg.quant.flipMin * 360) + '° (unchanged)') + ' of roll, rotation burst starts at ' + (L.burstEnterDps != null ? L.burstEnterDps : D().burstEnterDps + ' (unchanged)') + ' °/s' + (L.notes && L.notes.length ? '\n  ! ' + L.notes.join('\n  ! ') : '')
       + (App.learnedFix && App.learnedFix.length ? '\n  v0.3.1 safety fix applied to saved calibration: ' + App.learnedFix.join(', ') : '');
   }
   $('calReset').addEventListener('click', () => { App.resetCfg(); items = []; calActive = false; dots(); $('labStance').value = cfg.stance; showLearned(); });

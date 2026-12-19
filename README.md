@@ -406,3 +406,14 @@ Test: `test/stuckair-v0712.js`.
 - S.K.A.T.E. lobby shows Player 1 / Player 2 as plain name chips with an EDIT NAMES button. The name inputs are mounted only while
   editing and are blurred and removed from the DOM on DONE, START MATCH, New Match and closing the overlay.
 - Test: `test/shakeundo-v081.js`.
+
+## v0.8.2 - Lab 540/720 Shove-It options + "Other" / non-flip recording fix
+- Added Frontside 360 Shove-It, 540 Shove-It, Frontside 540 Shove-It, 720 Shove-It, and Frontside 720 Shove-It to the Lab
+  "Trick I'm attempting" dropdown (SG.INTENDED_TRICKS) and updated src/classifier.js so frontside 540/720 shove-its report
+  Frontside 540 Shove-It / Frontside 720 Shove-It (matching Frontside 360 Shove-It).
+- Fixed Guided calibration (showCal / SG.learnFromThrows) so selecting Other or a non-flip trick (like 720 Shove-It) no longer
+  prompts for KICKFLIP or rejects spin-only throws with < 100 deg of flip roll; it counts any detected toss and calibrates
+  free-fall / burst thresholds while leaving flip settings unchanged.
+- Clarified Lab feedback: throws under Other show a RECORDED badge (instead of no check), mismatches show MISS — recorded,
+  and the Lab notes that every toss is recorded automatically for Upload data regardless of classification.
+- Test: test/labother-v082.js.

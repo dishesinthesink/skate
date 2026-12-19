@@ -113,9 +113,9 @@
     fallbackPts: { base: 10, perFlip: 30, perShove: 20 }
   };
 
-  SG.TRICK_NAMES = SG.DEFAULT_CONFIG.rules.map(r => r.name).concat(['540 Kickflip', '540 Shove-It', '720 Heelflip', 'Impossible', 'BAILED']);
+  SG.TRICK_NAMES = SG.DEFAULT_CONFIG.rules.map(r => r.name).concat(['540 Shove-It', 'Frontside 540 Shove-It', '720 Shove-It', 'Frontside 720 Shove-It', '540 Kickflip', '720 Heelflip', 'Impossible', 'BAILED']);
 
-  SG.VERSION = '0.8.1';
+  SG.VERSION = '0.8.2';
   SG.CAL_KEY = 'skatephone.cal.v2';   // v2: axis mapping fixed; v1 learned values are discarded
 
   const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
@@ -128,6 +128,24 @@
    * Kickflip and Heelflip labels. Without an intended trick, keep the sign already in use instead of flipping it. */
   SG.learnFromThrows = function (items, stance, intended, currentFlipSign) {
     const use = items.filter(i => Math.abs(i.flipDeg) >= 100);
+    // v0.8.2: non-flip tricks (Shove-Its, Ollie) and "Other" can still calibrate free-fall thresholds without requiring 100 deg of flip roll.
+    if (use.length < 3 && intended && SG.intendedFlipDir(intended) === 0) {
+      const any = items.filter(i => i.airMs != null || Math.abs(i.yawDeg || 0) >= 90 || Math.abs(i.flipDeg || 0) >= 100);
+      if (any.length < 3) return { error: 'Only ' + any.length + ' usable throws (need >= 3 detected tosses).' };
+      const ff = any.filter(i => i.airP80G != null && i.airMs != null);
+      const keepSign = (currentFlipSign === 1 || currentFlipSign === -1) ? currentFlipSign : 1;
+      const L = { n: any.length, consistency: 1, flipSign: keepSign, stance, intendedTrick: intended,
+        medianFlipDeg: Math.round(median(any.map(i => i.flipDeg || 0))), learnedAt: new Date().toISOString(),
+        notes: ['Calibrated toss detection from ' + any.length + ' ' + intended + ' throws (flip direction/threshold unchanged — use Kickflip or Heelflip to calibrate flips).'] };
+      const peaks = any.map(i => Math.max(Math.abs(i.peakRoll || i.peakBeta || 0), Math.abs(i.peakGamma || 0))).filter(x => x > 0);
+      if (peaks.length >= 2) L.burstEnterDps = Math.round(clamp(0.35 * median(peaks), SG.LEARNED_LIMITS.burstEnterDps[0], 400));
+      if (ff.length >= 2) {
+        L.ffEnterG = +clamp(1.25 * Math.max.apply(null, ff.map(i => i.airP80G)) + 0.05, 0.65, SG.LEARNED_LIMITS.ffEnterG[1]).toFixed(2);
+        L.ffExitG = +clamp(L.ffEnterG + 0.25, 0.9, SG.LEARNED_LIMITS.ffExitG[1]).toFixed(2);
+        L.minAirMs = Math.round(clamp(0.6 * Math.min.apply(null, ff.map(i => i.airMs)), 100, 200));
+      } else L.notes.push('Free-fall was detected on < 2 throws, so the free-fall thresholds were left unchanged (rotation fallback is catching your tosses).');
+      return SG.sanitizeLearned(L).L;
+    }
     if (use.length < 3) return { error: 'Only ' + use.length + ' usable throws (need >= 3 with at least 100 deg of roll).' };
     const pos = use.filter(i => i.flipDeg > 0).length, neg = use.length - pos;
     const dom = pos >= neg ? 1 : -1, consistency = Math.max(pos, neg) / use.length;
@@ -170,8 +188,10 @@
    *      e.g. Dillon's v0.3 toss 4: air 293 deg vs burst 332 deg. */
   /* v0.4: "Trick I'm attempting" choices in the Kickflip Lab, and which long-axis roll direction each one implies.
    * +1 = kickflip direction, -1 = heelflip direction, 0 = no flip / unknown. */
-  SG.INTENDED_TRICKS = ['Ollie', 'Kickflip', 'Heelflip', 'Pop Shove-It', 'Frontside Shove-It', '360 Shove-It', 'Varial Kickflip',
-    'Varial Heelflip', 'Hardflip', 'Inward Heelflip', '360 Flip', 'Laser Flip', 'Double Kickflip', 'Double Heelflip', 'Other'];
+  SG.INTENDED_TRICKS = ['Ollie', 'Kickflip', 'Heelflip', 'Pop Shove-It', 'Frontside Shove-It', '360 Shove-It',
+    'Frontside 360 Shove-It', '540 Shove-It', 'Frontside 540 Shove-It', '720 Shove-It', 'Frontside 720 Shove-It',
+    'Varial Kickflip', 'Varial Heelflip', 'Hardflip', 'Inward Heelflip', '360 Flip', 'Laser Flip',
+    'Double Kickflip', 'Double Heelflip', 'Other'];
   SG.intendedFlipDir = function (name) {
     if (!name) return 0;
     const n = String(name).toLowerCase();
