@@ -123,7 +123,7 @@
     push(raw) {
       const d = this.cfg.detect, k = this.cfg.rateScale || 1;
       const s = { t: raw.t, iv: raw.iv, a: raw.a, u: raw.u || null, r: [raw.r[0] * k, raw.r[1] * k, raw.r[2] * k], o: this.lastOri };
-      s.aG = hyp(s.a) / d.g; s.w = hyp(s.r);
+      s.aG = hyp(s.a) / d.g; s.w = hyp(s.r); s.ffG = this._ffG(s);
       s.dt = this._dt(s); this.prev = s;
       this.buf.push(s);
       const idx = this.buf.length - 1;
@@ -136,16 +136,18 @@
         if (!this.burst && !this.pending) while (this.buf.length > 1 && s.t - this.buf[0].t > 2000) this.buf.shift();
         this._settleStep(s);
         if (this.state === 'idle') {
-          if (s.aG >= d.ffEnterG) this.ffBlock = false;
-          this.ffRun = s.aG < d.ffEnterG && !this.ffBlock ? this.ffRun + 1 : 0;
+          if (s.ffG >= d.ffEnterG) this.ffBlock = false;
+          this.ffRun = s.ffG < d.ffEnterG && !this.ffBlock ? this.ffRun + 1 : 0;
           if (this.ffRun >= d.ffEnterSamples) {
             // v0.6.1: a free-fall dip counts as a takeoff only when a launch push preceded it. Stricter (launchG) after a catch
             // until the phone has settled in the hand; relaxed (launchArmedG) once settled. Palm wobble / catch rebound / hand
             // drift dips below 0.75 g without a push are ignored.
             const tDip = this.buf[this.buf.length - this.ffRun].t;
+            let flatOk = true;
+            if (s.aG >= d.ffEnterG) { const gv = this._gravityBefore(tDip); flatOk = Math.abs(gv.up[2]) >= (d.flatSpinMinPreGz || 0.55); }
             const need = (this.armed ? d.launchArmedG : d.launchG) || 0;
-            if (this._launchBefore(tDip) >= need) this._takeoff(this.buf.length - 1);
-            else { this.ffRun = 0; this.ffBlock = true; this.suppressed++; this.live.suppressed = this.suppressed; if (this.h.onSuppressed) this.h.onSuppressed({ t: s.t, reason: 'no launch push', armed: this.armed }); }
+            if (flatOk && this._launchBefore(tDip) >= need) this._takeoff(this.buf.length - 1);
+            else { this.ffRun = 0; this.ffBlock = true; this.suppressed++; this.live.suppressed = this.suppressed; if (this.h.onSuppressed) this.h.onSuppressed({ t: s.t, reason: flatOk ? 'no launch push' : 'not flat pre-launch', armed: this.armed }); }
           }
         }
       } else if (this.state === 'air') {
@@ -278,11 +280,21 @@
       return angleBetween(preG, mean3(post));
     }
 
+    // v0.8.3: during a fast flat spin about Z, off-centre centrifugal accel (w^2 r) lies in XY and can lift |a| to 1.5-2.3 g
+    // even in true free fall, while |az| drops to ~0.02 g. Use |az|/g when Z-spin dominates so fast shove-its trigger free-fall
+    // without firing on flat palm twists (where |az| stays ~1 g).
+    _ffG(s) {
+      const d = this.cfg.detect;
+      if (!d.flatSpinDps) return s.aG;
+      const wb = this._body(s.r), gz = Math.abs(wb[2]), gxy = Math.hypot(wb[0], wb[1]);
+      return (gz >= d.flatSpinDps && gz >= (d.flatSpinRatio || 1.5) * gxy) ? Math.abs(s.a[2]) / d.g : s.aG;
+    }
+
     // ---------- A) free-fall detector ----------
     _takeoff(idx) {
       const d = this.cfg.detect, b = this.buf;
       let start = idx - (this.ffRun - 1), n = 0;
-      while (start > 0 && n < d.backdateMax && b[start - 1].aG < d.backdateG) { start--; n++; }
+      while (start > 0 && n < d.backdateMax && b[start - 1].ffG < d.backdateG) { start--; n++; }
       this.ffStart = start; this.ffT = b[start].t;
       let is = start;
       while (is > 0 && b[is - 1].t >= this.ffT - d.preRollMs) is--;
@@ -298,8 +310,8 @@
       const d = this.cfg.detect, b = this.buf, prev = b[idx - 1];
       this.live.airMs = s.t - this.ffT;
       // v0.6.1: confirm the toss before telling the UI: >= airShowMs of uninterrupted free-fall (|a| still below ffExitG)
-      if (!this.shown && s.aG < d.ffExitG && this.live.airMs >= (d.airShowMs || 0)) this._showAir();
-      const exiting = s.aG >= d.ffExitG;
+      if (!this.shown && s.ffG < d.ffExitG && this.live.airMs >= (d.airShowMs || 0)) this._showAir();
+      const exiting = s.ffG >= d.ffExitG;
       if (exiting && this.outRun === 0) { this.snap = Object.assign(this._copy(this.st), { t: prev.t, idx: idx - 1 }); this.runPeak = 0; this.runW = 0; }
       if (!exiting) { this.outRun = 0; this.snap = null; }
       this._integrate(prev, s, this.st);
@@ -435,6 +447,8 @@
       if (longAxis >= d.spinTossMinDeg && m.peakGamma !== undefined && Math.max(m.peakAlpha || 0, m.peakBeta || 0, m.peakGamma || 0) >= d.spinTossPeakDps && (m.minAG == null || m.minAG < d.spinTossMaxMinAG)) return true;
       // (c) v0.4: very fast long-axis spin of ~a full flip, even with no |a| dip at all
       if (d.fastSpinPeakDps && longAxis >= d.fastSpinMinDeg && Math.abs(m.peakBeta || 0) >= d.fastSpinPeakDps) return true;
+      // (d) v0.8.3: fast flat spin (360/540/720 shove-it) whose centrifugal |axy| kept total |a| high while |az| dropped in free fall
+      if (d.flatSpinDps && m.flatPreOk && m.minFFG != null && m.minFFG < d.fallbackMinAG && m.fallbackFFRun >= d.fallbackRunSamples && Math.abs(nv.gamma) >= d.fallbackMinDeg) return true;
       return false;
     }
     _belowRun(m) { return m.fallbackRun >= this.cfg.detect.fallbackRunSamples; }
@@ -448,8 +462,15 @@
       const m = this._burstMeasure(b);
       // run of |a| below the (looser) fallback level, in samples
       const win = this.buf.filter(q => q.t >= b.startT && q.t <= b.endT);
-      let best = 0, run = 0; win.forEach(q => { if (q.aG < d.fallbackMinAG) { run++; best = Math.max(best, run); } else run = 0; });
-      m.fallbackRun = best;
+      let best = 0, run = 0, bestFF = 0, runFF = 0, minFFG = null;
+      win.forEach(q => {
+        if (q.aG < d.fallbackMinAG) { run++; best = Math.max(best, run); } else run = 0;
+        const fg = q.ffG != null ? q.ffG : q.aG;
+        if (minFFG == null || fg < minFFG) minFFG = fg;
+        if (fg < d.fallbackMinAG) { runFF++; bestFF = Math.max(bestFF, runFF); } else runFF = 0;
+      });
+      m.fallbackRun = best; m.fallbackFFRun = bestFF; m.minFFG = minFFG;
+      m.flatPreOk = Math.abs(this._gravityBefore(b.startT).up[2]) >= (d.flatSpinMinPreGz || 0.55);
       let ok = this._fallbackOk(m);
       // v0.6.1: a spin in the hand right after a catch (not yet settled) needs a launch push like a free-fall takeoff does
       let palm = false;

@@ -417,3 +417,9 @@ Test: `test/stuckair-v0712.js`.
 - Clarified Lab feedback: throws under Other show a RECORDED badge (instead of no check), mismatches show MISS — recorded,
   and the Lab notes that every toss is recorded automatically for Upload data regardless of classification.
 - Test: test/labother-v082.js.
+
+## v0.8.3 - Centrifugal-immune flat-spin free-fall detection (360/540/720 Shove-Its)
+
+- **Root cause (from real 720 Shove-It Lab data):** During fast flat spins about the screen normal (`|gamma|` ≈ 750–1250 °/s), the iPhone accelerometer's ~4.7 cm offset from the center of mass produces 0.88–2.25 g of purely in-plane centrifugal acceleration (`|axy| = ω²r`). Total `|a|` stayed above 1.5 g for the entire flight even though screen-normal acceleration `|az|` dropped to 0.02–0.03 g (true free fall), causing both the primary free-fall detector (< 0.75 g) and burst fallback (< 1.0 g) to drop fast 360/540/720 Shove-Its.
+- **Fix (`src/engine.js`, `src/config.js`):** Added `_ffG(s)` — when screen-normal spin clearly dominates (`|gamma| >= 400 °/s` and `|gamma| >= 1.5 * hypot(alpha, beta)`), free-fall detection uses `|az|/g` instead of total `|a|/g`. Entering free-fall via `|az|` requires a roughly flat pre-launch pose (`|gz| >= 0.55`, blocking vertical steering-wheel hand twists) plus the existing v0.6.1 launch-push rule (`launchG` / `launchArmedG`) and 90 ms `IN THE AIR` confirmation. Added the matching flat-spin check to burst fallback for rapid-fire tosses during cooldown.
+- **Impact:** Recovers all 8 previously missed fast flat-spin throws in `upload-720shove-1.json` (9 → 17 throws, 8 → 0 missed bursts) as primary `freefall` detections with cleaner yaw (no pre-release/post-catch hand-twist inflation), plus recovers 4 previously missed 360 Shove-Its in `upload-360flip-1.json` with zero regressions across all 9 recorded datasets.

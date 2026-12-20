@@ -49,6 +49,10 @@
       airShowMs: 90,          // only report 'IN THE AIR' to the UI after this much uninterrupted free-fall
       clipDps: 1950,          // gyro saturation guard (iPhone gyro full scale ~2000 deg/s)
       maxGapMs: 60,           // flag gaps between samples above this
+      // --- v0.8.3 flat-spin centrifugal immunity (fast 360/540/720 shove-its lift |axy| = w^2 r to 1.5-2.3 g while |az| ~ 0.02 g)
+      flatSpinDps: 400,       // screen-normal |gamma| above this ...
+      flatSpinRatio: 1.5,     // ... and dominating hypot(alpha, beta) by this factor => use |az|/g for free-fall
+      flatSpinMinPreGz: 0.55, // pre-launch gravity |gz| required when entering free-fall via |az| (blocks vertical hand twists)
       // --- rotation-burst fallback detector (works even when free-fall is marginal)
       burstEnterDps: 300,     // |rate| above this starts a burst
       burstExitDps: 120,      // below this for burstQuietMs ends it
@@ -115,7 +119,7 @@
 
   SG.TRICK_NAMES = SG.DEFAULT_CONFIG.rules.map(r => r.name).concat(['540 Shove-It', 'Frontside 540 Shove-It', '720 Shove-It', 'Frontside 720 Shove-It', '540 Kickflip', '720 Heelflip', 'Impossible', 'BAILED']);
 
-  SG.VERSION = '0.8.2';
+  SG.VERSION = '0.8.3';
   SG.CAL_KEY = 'skatephone.cal.v2';   // v2: axis mapping fixed; v1 learned values are discarded
 
   const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
