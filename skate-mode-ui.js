@@ -6,7 +6,7 @@
  * in free skate. */
 (function () {
   'use strict';
-  const SG = window.SG, M = SG.skateMode, App = window.SGApp, $ = id => document.getElementById(id);
+  const SG = window.SG, M = SG.skateMode, LK = SG.skateLink, App = window.SGApp, $ = id => document.getElementById(id);
   if (!M || !$('skateMode')) return;
 
   const TIMING = { countMs: 1000, windowMs: 30000, goFlashMs: 900, tickMs: 100 };
@@ -20,6 +20,13 @@
   let resumePhase = null;          // overlay closed mid-countdown / mid-window: come back to 'ready'
   let starting = false;
   let editingNames = false;         // v0.8.1: lobby name <input>s are mounted ONLY while editing
+  // v0.9.0 shareable turn links
+  let lobbyPlay = 'local';          // lobby choice (default keeps v0.8.4 pass & play): 'link' (SEND LINK · 2 PHONES) | 'local' (PASS & PLAY · 1 PHONE)
+  let notice = null;                // incoming link recap banner { text, cls }
+  let incoming = false;             // this ready screen was opened from a link (shows the "sent from" framing)
+  let prompt = null;                // confirmation for a link that would replace a match in progress / is stale / is broken
+  let copyMsg = '';
+  let copyTimer = 0;
   const releaseText = why => { try { if (SG.shakeUndo) SG.shakeUndo.release(why); } catch (e) { /* ignore */ } };
   // v0.8.1: blur + clear the lobby name inputs before they are removed from the DOM (lets WebKit drop their undo context)
   function unmountNameInputs() {
@@ -28,7 +35,7 @@
   }
 
   // ---------- persistence (a match survives closing the overlay / an accidental reload) ----------
-  function save() { try { localStorage.setItem(KEY, JSON.stringify({ state: S, resume: resumePhase })); } catch (e) { /* ignore */ } }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify({ state: S, resume: resumePhase, lobbyPlay, notice, incoming })); } catch (e) { /* ignore */ } }
   function load() {
     try {
       const o = JSON.parse(localStorage.getItem(KEY));
@@ -36,8 +43,231 @@
       const s = M.fromJSON(o.state);
       if (s.phase === 'countdown' || s.phase === 'recording' || s.phase === 'review') { s.phase = 'ready'; s.attempts = []; s.selected = null; s.selectedIds = []; }
       S = s;
+      if (o.lobbyPlay === 'local' || o.lobbyPlay === 'link') lobbyPlay = o.lobbyPlay;
+      if (o.notice && typeof o.notice.text === 'string') notice = o.notice;
+      incoming = !!o.incoming;
     } catch (e) { /* ignore */ }
   }
+
+
+  // ======================= v0.9.0: shareable turn links (SEND LINK · 2 PHONES) =======================
+  const isLink = () => S.mode === 'link' && !!LK;
+  const pname = i => S.players[i] ? S.players[i].name : '';
+  const oppOf = i => M.other(i);
+  const listNames = l => (l || []).join(' · ');
+  const nTricks = n => n + (n === 1 ? ' trick' : ' tricks');
+  const diffWord = () => (M.DIFFICULTY_LABELS[S.difficulty] || 'Easy');
+
+  // a turn just finished (result / over): count it for the link turn counter
+  function afterTurn() {
+    if (!isLink()) return;
+    if (S.phase === 'result' || S.phase === 'over') { S.linkT = (S.linkT | 0) + 1; notice = null; incoming = false; copyMsg = ''; }
+  }
+
+  // summary of the finished turn, from the active player's point of view on the sender's phone
+  function lastSummary() {
+    if (S.phase === 'over') {
+      const r = S.result || {};
+      return { who: r.by != null ? r.by : M.other(S.winner), action: 'win', tricks: Array.isArray(r.tricks) ? r.tricks : [], letter: r.letter || 'E' };
+    }
+    const r = S.result || {};
+    const tricks = Array.isArray(r.tricks) && r.tricks.length ? r.tricks : (r.trick ? String(r.trick).split(' · ') : []);
+    if (r.type === 'set') return { who: r.by, action: 'set', tricks };
+    if (r.type === 'matched') return { who: r.by, action: 'match_ok', tricks };
+    if (r.type === 'failedSet') return { who: r.by, action: 'set_fail', tricks: [], landed: r.landed || 0 };
+    if (r.type === 'letter') return { who: r.by, action: 'match_fail', tricks, submitted: Array.isArray(r.submittedTricks) ? r.submittedTricks : [], letter: r.letter };
+    return null;
+  }
+
+  // Does the finished turn hand the phone to the OTHER player (share) or stay with the player who just played?
+  //  - set            -> opponent must match            -> share
+  //  - clean match     -> matcher becomes setter          -> SAME phone sets next, then shares
+  //  - missed match    -> setter sets again               -> share
+  //  - failed set      -> set passes to the other player  -> share
+  //  - game over       -> share the final result
+  function handoffNeeded() {
+    if (!isLink()) return false;
+    if (S.phase === 'over') return true;
+    if (S.phase !== 'result' || !S.result) return false;
+    return S.result.next !== S.result.by;
+  }
+
+  function shareToken() {
+    if (!isLink()) return '';
+    if (!S.linkId) S.linkId = LK.newId();
+    return LK.encode(S, { id: S.linkId, t: S.linkT | 0 }, lastSummary());
+  }
+  function shareUrl() {
+    const base = location.origin && location.origin !== 'null' ? location.origin + location.pathname : location.href.split('#')[0].split('?')[0];
+    return LK.url(base, shareToken());
+  }
+  // opponent from the point of view of the player who just played
+  function receiverIndex() {
+    if (S.phase === 'over') return M.other(S.winner);
+    return S.result ? S.result.next : S.turn;
+  }
+
+  // short iMessage-ready text
+  function shareText() {
+    const last = lastSummary() || {};
+    const head = 'S.K.A.T.E. (' + diffWord() + ') — ';
+    const who = pname(last.who);
+    const k = listNames(last.tricks).replace(/ · /g, ', ');
+    const N = M.required(S);
+    if (S.phase === 'over') return head + 'GAME OVER — ' + pname(S.winner) + ' won! 🏆';
+    if (last.action === 'set') return head + who + ' set ' + k + '. Your turn to match' + (N > 1 ? ' all ' + N : '') + '!';
+    if (last.action === 'match_ok') return head + who + ' matched ' + k + ' and set ' + 'new tricks. Your turn!';
+    if (last.action === 'match_fail') return head + who + ' missed and got ' + last.letter + '. Your turn to set!';
+    if (last.action === 'set_fail') return head + who + ' couldn\'t set a trick. Your turn to set!';
+    return head + 'your turn!';
+  }
+
+  async function shareTurn() {
+    releaseText('skate-share');
+    const url = shareUrl(), text = shareText();
+    if (navigator.share) {
+      try { await navigator.share({ title: 'S.K.A.T.E.', text, url }); copyMsg = 'Shared!'; }
+      catch (e) { if (e && e.name === 'AbortError') return; copyMsg = ''; await copyTurn(); return; }
+    } else { await copyTurn(); return; }
+    render();
+  }
+
+  // clipboard with a fallback that never leaves a focused text field behind (iOS Shake to Undo)
+  async function copyTurn() {
+    const url = shareUrl();
+    let ok = false;
+    try { if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(url); ok = true; } } catch (e) { ok = false; }
+    if (!ok) {
+      let ta = null;
+      try {
+        ta = document.createElement('textarea');
+        ta.value = url; ta.setAttribute('readonly', ''); ta.setAttribute('aria-hidden', 'true');
+        ta.style.cssText = 'position:fixed;top:0;left:-9999px;opacity:0;height:1px;width:1px';
+        document.body.appendChild(ta);
+        ta.select(); ta.setSelectionRange(0, url.length);
+        ok = document.execCommand('copy');
+      } catch (e) { ok = false; }
+      finally {
+        if (ta) { try { ta.blur(); } catch (e) {} ta.remove(); }
+      }
+    }
+    releaseText('skate-copy');
+    copyMsg = ok ? 'Copied!' : 'Copy failed — long-press the link below';
+    render();
+    clearTimeout(copyTimer); copyTimer = setTimeout(() => { copyMsg = ''; render(); }, 2200);
+  }
+
+  // ---------- incoming link wording (receiver's point of view) ----------
+  function incomingText(link) {
+    const last = link.last;
+    const nm = i => link.players[i];
+    if (link.role === 'over') return 'GAME OVER — ' + nm(link.winner) + ' won!';
+    if (!last) return nm(link.active) + ', your turn!';
+    const who = nm(last.who), k = listNames(last.tricks), n = last.tricks.length;
+    const active = nm(link.active);
+    switch (last.action) {
+      case 'set': return who + ' set ' + nTricks(n) + ': ' + k;
+      case 'match_ok': return who + ' matched ' + (n > 1 ? 'all ' + n : k) + ' and set: ' + k + '. ' + active + ', your turn to match!';
+      case 'match_fail': return who + ' missed — ' + who + ' got ' + (last.letter || 'a letter') + '! Your turn to set again';
+      case 'set_fail': return who + ' couldn\'t set ' + (M.required({ difficulty: link.difficulty }) > 1 ? 'enough tricks' : 'a trick') + ' — no letter. ' + active + ', your turn to set!';
+      case 'win': return 'GAME OVER — ' + nm(link.winner) + ' won!';
+    }
+    return active + ', your turn!';
+  }
+  function incomingCls(link) {
+    if (link.role === 'over') return 'win';
+    const a = link.last && link.last.action;
+    return a === 'match_fail' || a === 'set_fail' ? 'bad' : a === 'match_ok' ? 'ok' : 'set';
+  }
+
+  // recap on the sender's share card
+  function senderRecap() {
+    const last = lastSummary() || {};
+    const who = pname(last.who), k = listNames(last.tricks);
+    if (S.phase === 'over') return 'GAME OVER — ' + pname(S.winner) + ' won!';
+    switch (last.action) {
+      case 'set': return 'You set: ' + k;
+      case 'match_ok': return 'Clean match! You set: ' + k;
+      case 'match_fail': return 'You missed — you got ' + last.letter + '! ' + pname(S.turn) + ' sets again.';
+      case 'set_fail': return 'No set this turn — no letter. The set passes to ' + pname(S.turn) + '.';
+    }
+    return '';
+  }
+
+  // ---------- receiving a link ----------
+  function cleanLinkUrl() {
+    try {
+      const u = new URL(location.href);
+      u.searchParams.delete('skate');
+      if (u.hash) {
+        let h = u.hash.slice(1);
+        if (/^skate=/.test(h)) h = '';
+        else if (h.indexOf('?') >= 0) {
+          const qi = h.indexOf('?'), q = h.slice(qi + 1).split('&').filter(x => !/^skate=/.test(x));
+          h = h.slice(0, qi) + (q.length ? '?' + q.join('&') : '');
+        }
+        u.hash = h ? '#' + h : '';
+      }
+      history.replaceState(history.state, '', u.pathname + (u.search || '') + (u.hash || ''));
+    } catch (e) { /* ignore */ }
+  }
+
+  const matchInProgress = () => S.started && S.phase !== 'lobby';
+
+  function receiveToken(token) {
+    const d = LK.decode(token);
+    if (!d.ok) {
+      prompt = { kind: 'bad', text: d.error === 'newer version'
+        ? 'This S.K.A.T.E. link was made by a newer version of the game. Reload the page to update, then open the link again.'
+        : 'This S.K.A.T.E. link couldn\'t be read — it may be incomplete or damaged. Ask your friend to send it again.' };
+      return;
+    }
+    const link = d.link;
+    if (matchInProgress() && isLink() && S.linkId === link.id) {
+      if (link.t < (S.linkT | 0)) {
+        prompt = { kind: 'stale', link, text: 'This link is from an earlier turn (#' + link.t + ') — your phone already has turn #' + (S.linkT | 0) + ' of this match.' };
+        return;
+      }
+      if (link.t === (S.linkT | 0) && (S.phase !== 'ready' || !incoming)) {
+        // same turn we already have, and we have played / are playing it: don't wipe progress
+        if (S.phase !== 'ready') { prompt = { kind: 'stale', link, text: 'This link is for turn #' + link.t + ', which is already on this phone.' }; return; }
+      }
+      applyLink(link); return;
+    }
+    if (matchInProgress()) {
+      const what = S.phase === 'over' ? 'a finished' : 'a';
+      prompt = { kind: 'other', link, text: 'You have ' + what + ' S.K.A.T.E. match on this phone (' + pname(0) + ' vs ' + pname(1) + '). Open the match from ' + link.players[0] + ' vs ' + link.players[1] + ' instead?' };
+      return;
+    }
+    applyLink(link);
+  }
+
+  function applyLink(link) {
+    stopTimers();
+    S = LK.stateFromLink(link, M);
+    S.myIndex = link.active;
+    notice = { text: incomingText(link), cls: incomingCls(link) };
+    incoming = true;
+    lobbyPlay = 'link';
+    copyMsg = '';
+    save();
+    render();
+  }
+
+  function checkIncomingLink() {
+    if (!LK) return false;
+    let found = null;
+    try { found = LK.tokenFromUrl(location.href); } catch (e) { found = null; }
+    if (!found) return false;
+    cleanLinkUrl();
+    receiveToken(found.token);
+    save();
+    if (prompt && (S.phase === 'countdown' || S.phase === 'recording' || S.phase === 'review')) prompt = null;   // never interrupt a live turn
+    openMode();
+    render();
+    return true;
+  }
+  window.addEventListener('hashchange', () => { if (LK && LK.tokenFromUrl(location.href)) { checkIncomingLink(); } });
 
   // ---------- deliberate-tap guard (banners / submit / entry button) ----------
   const TAP = { maxPressMs: 600, maxMovePx: 12 };
@@ -169,7 +399,7 @@
     paintTimer(rem);
     if (rem <= 0) {
       clearInterval(winTimer); winTimer = 0;
-      S = M.timeUp(S); save(); render();
+      S = M.timeUp(S); afterTurn(); save(); render();
     }
   }
   function paintTimer(rem) {
@@ -190,14 +420,23 @@
       case 'editnames': editingNames = true; break;
       case 'donenames': readNames(); unmountNameInputs(); editingNames = false; break;
       case 'diff': S = M.setDifficulty(S, arg); break;
-      case 'start': readNames(); unmountNameInputs(); editingNames = false; releaseText('skate-start'); S = M.start(S); break;
+      case 'play': if (S.phase === 'lobby' && (arg === 'link' || arg === 'local')) lobbyPlay = arg; break;
+      case 'start': readNames(); unmountNameInputs(); editingNames = false; releaseText('skate-start'); S = M.start(S);
+        notice = null; incoming = false; prompt = null;
+        if (lobbyPlay === 'link' && LK) { S.mode = 'link'; S.linkId = LK.newId(); S.linkT = 0; S.myIndex = 0; }
+        else { S.mode = 'local'; delete S.linkId; delete S.linkT; delete S.myIndex; }
+        break;
       case 'ready': getReady(); return;
       case 'cancel': cancelCountdown(); return;
-      case 'submit': if (phoneInAir()) return; S = M.submit(S); stopTimers(); break;
-      case 'none': S = M.noTrick(S, S.phase === 'review'); stopTimers(); break;
+      case 'submit': if (phoneInAir()) return; S = M.submit(S); stopTimers(); afterTurn(); break;
+      case 'none': S = M.noTrick(S, S.phase === 'review'); stopTimers(); afterTurn(); break;
       case 'retry': S = M.retrySet(S); break;
-      case 'next': S = M.nextTurn(S); break;
-      case 'new': stopTimers(); unmountNameInputs(); editingNames = false; S = M.reset(S); break;
+      case 'next': S = M.nextTurn(S); notice = null; incoming = false; break;
+      case 'new': stopTimers(); unmountNameInputs(); editingNames = false; S = M.reset(S); notice = null; incoming = false; prompt = null; copyMsg = ''; break;
+      case 'share': shareTurn(); return;
+      case 'copy': copyTurn(); return;
+      case 'loadlink': if (prompt && prompt.link) applyLink(prompt.link); prompt = null; break;
+      case 'keeplink': prompt = null; break;
       case 'close': closeMode(); return;
       default: return;
     }
@@ -254,6 +493,43 @@
   }
   const btn = (name, label, cls) => '<button type="button" class="skbtn ' + (cls || '') + '" data-act="' + name + '">' + label + '</button>';
 
+
+  // ---------- v0.9.0 cards ----------
+  function playPicker() {
+    const cur = lobbyPlay === 'local' ? 'local' : 'link';
+    const opt = (id, a, b) => '<button type="button" class="skplaybtn' + (cur === id ? ' on' : '') + '" data-act="play" data-diff="' + id + '" role="radio" aria-checked="' + (cur === id) + '"><b>' + a + '</b><small>' + b + '</small></button>';
+    return '<div class="sklbl skplaylbl" id="skPlayLbl">Players</div><div class="skplay" id="skPlay" role="radiogroup" aria-label="Play mode">' +
+      opt('link', 'SEND LINK', '2 phones') + opt('local', 'PASS &amp; PLAY', '1 phone') + '</div>';
+  }
+  function promptCard() {
+    if (!prompt) return '';
+    if (prompt.kind === 'bad') return '<div class="skprompt bad" id="skPrompt" role="alert"><p>' + esc(prompt.text) + '</p>' + btn('keeplink', 'OK', 'ghost') + '</div>';
+    return '<div class="skprompt" id="skPrompt" role="alert"><p>' + esc(prompt.text) + '</p>' +
+      btn('keeplink', 'KEEP CURRENT MATCH', 'primary') + btn('loadlink', 'LOAD THE LINK', 'ghost') + '</div>';
+  }
+  function noticeBanner() {
+    if (!notice || !isLink()) return '';
+    return '<div class="sknotice ' + esc(notice.cls || '') + '" id="skNotice"><small>FROM THE LINK</small><b>' + esc(notice.text) + '</b></div>';
+  }
+  function shareButtons(final) {
+    const to = pname(receiverIndex());
+    return '<button type="button" class="skbtn primary big skshare" data-act="share">' + (final ? 'SHARE FINAL RESULT' : 'SHARE TURN TO ' + esc(up(to))) + '</button>' +
+      '<button type="button" class="skbtn ghost skcopy" data-act="copy">COPY LINK</button>' +
+      '<div class="skcopymsg" id="skCopyMsg" aria-live="polite">' + esc(copyMsg) + '</div>';
+  }
+  function shareCard() {
+    const r = S.result || {};
+    const to = pname(receiverIndex());
+    const nextLine = r.type === 'set' ? esc(to) + ' must match' + (M.required(S) > 1 ? ' all ' + M.required(S) + ' tricks' : ' it') + '.'
+      : r.type === 'letter' ? esc(to) + ' sets again.' : r.type === 'failedSet' ? esc(to) + ' sets next.' : esc(to) + '\'s turn.';
+    return '<div class="skcard skhandoff" id="skHandoff"><div class="skh">SEND TO ' + esc(up(to)) + '</div>' +
+      '<div class="skrecap" id="skRecap">' + esc(senderRecap()) + '</div><p class="skp">' + nextLine + ' Text them this link — it opens straight into their turn.</p>' +
+      shareButtons(false) +
+      '<div class="skor">or</div>' +
+      (r.type === 'failedSet' ? btn('retry', 'TRY AGAIN', 'ghost') : '') +
+      btn('next', 'CONTINUE ON THIS PHONE', 'ghost sklocal') + '</div>';
+  }
+
   function difficultyPicker() {
     const cur = M.DIFFICULTIES[S.difficulty] ? S.difficulty : 'easy';
     const desc = { easy: 'Set 1 trick per turn — the classic game.', medium: 'Set 2 tricks per turn; your opponent must match both (any order).', hard: 'Set 3 tricks per turn; your opponent must match all three (any order).' };
@@ -270,8 +546,9 @@
     const me = S.players[S.turn].name, them = S.players[M.other(S.turn)].name;
     switch (S.phase) {
       case 'lobby':
-        return '<div class="skcard sklobby"><div class="skh">PASS &amp; PLAY · ONE PHONE</div>' +
-          '<p class="skp">Take turns: set a trick, the other player tries to match it. Miss a match and you get a letter. Spell <b>S.K.A.T.E.</b> and you lose.</p>' +
+        const linkMode = lobbyPlay !== 'local';
+        return '<div class="skcard sklobby">' + promptCard() + playPicker() +
+          '<p class="skp">' + (linkMode ? 'Two phones: after your turn, text the link to your opponent. ' : '') + 'Take turns: set a trick, the other player tries to match it. Miss a match and you get a letter. Spell <b>S.K.A.T.E.</b> and you lose.</p>' +
           (editingNames
             ? '<label class="sklbl" for="skName0">Player 1 (sets first)</label><input id="skName0" class="skinput" maxlength="16" value="' + esc(S.players[0].name) + '" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" enterkeyhint="next">' +
               '<label class="sklbl" for="skName1">Player 2</label><input id="skName1" class="skinput" maxlength="16" value="' + esc(S.players[1].name) + '" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" enterkeyhint="done">' +
@@ -282,7 +559,7 @@
           btn('start', 'START MATCH', 'primary big') + '</div>';
       case 'ready': {
         const match = S.role === 'match';
-        return '<div class="skcard skready' + (match ? ' ismatch' : '') + '">' +
+        return promptCard() + noticeBanner() + '<div class="skcard skready' + (match ? ' ismatch' : '') + '">' +
           (match ? '<div class="skwho">' + esc(up(me)) + '</div>' + (Nreq() === 1 ? '<div class="sktarget"><small>MATCH THIS TRICK</small><b>MATCH: ' + esc(up(M.challengeList(S)[0])) + '</b></div>' : targetChips([], 'big'))
             : '<div class="skwho skwhoset">' + setTitle(me) + '</div>') +
           '<p class="skp">' + (match
@@ -355,6 +632,13 @@
         }
         let extra = '';
         if (r.type === 'failedSet') extra = btn('retry', 'TRY AGAIN', 'ghost') ;
+        if (isLink()) {
+          if (handoffNeeded()) return promptCard() + '<div class="skcard skresult ' + cls + '"><div class="skrtitle">' + title + '</div><p class="skp">' + detail + '</p></div>' + shareCard();
+          // clean match in SEND LINK mode: the matcher sets next on THIS phone, then shares
+          return promptCard() + '<div class="skcard skresult ' + cls + '"><div class="skrtitle">' + title + '</div><p class="skp">' + detail +
+            ' <b>Set your next ' + (Nreq() === 1 ? 'trick' : Nreq() + ' tricks') + ' on this phone</b>, then send the link back.</p>' +
+            btn('next', Nreq() === 1 ? 'SET YOUR NEXT TRICK →' : 'SET YOUR NEXT ' + Nreq() + ' TRICKS →', 'primary big') + '</div>';
+        }
         return '<div class="skcard skresult ' + cls + '"><div class="skrtitle">' + title + '</div><p class="skp">' + detail + '</p>' +
           (r.type === 'failedSet' ? btn('next', 'PASS SET TO ' + esc(up(nxt)), 'primary big') : btn('next', 'PASS PHONE TO ' + esc(up(nxt)) + ' →', 'primary big')) + extra + '</div>';
       }
@@ -369,10 +653,11 @@
           if (x.type === 'failedSet') return who + ' missed the set';
           return who + ' got ' + x.letter + (x.reason === 'wrong' ? ' (' + xs + ' ≠ ' + xt + ')' : ' (no match for ' + xt + ')');
         });
-        return '<div class="skcard skvictory"><div class="skvtrophy">★</div><div class="skrtitle">' + esc(up(S.players[w].name)) + ' WINS!</div>' +
+        return promptCard() + (incoming ? noticeBanner() : '') + '<div class="skcard skvictory"><div class="skvtrophy">★</div><div class="skrtitle">' + esc(up(S.players[w].name)) + ' WINS!</div>' +
           '<p class="skp">' + esc(S.players[l].name) + ' spelled <b>S.K.A.T.E.</b></p><div class="skdiffbadge">' + esc(M.difficultyBadge(S)) + '</div>' +
           '<div class="sksum">' + [0, 1].map(i => '<div>' + esc(S.players[i].name) + ': <b>' + (M.lettersOf(S, i) || '—') + '</b></div>').join('') + '</div>' +
           '<ol class="sklog">' + rows.map(x => '<li>' + x + '</li>').join('') + '</ol>' +
+          (isLink() && !incoming ? shareButtons(true) : '') +
           btn('new', 'PLAY AGAIN', 'primary big') + btn('close', 'BACK TO GAME', 'ghost') + '</div>';
       }
     }
@@ -410,6 +695,8 @@
   $('skNew').addEventListener('click', () => { if (S.phase === 'lobby' || window.confirm('Start a new S.K.A.T.E. match? The current match will be cleared.')) act('new'); });
 
   load();
+  checkIncomingLink();
   window.SGSkateUI = { open: openMode, close: closeMode, isOpen: () => open, state: () => M.fromJSON(M.toJSON(S)), setState: s => { S = M.fromJSON(s); save(); render(); },
-    timing: TIMING, remaining, phase: () => S.phase, act, pickBanner };
+    timing: TIMING, remaining, phase: () => S.phase, act, pickBanner,
+    link: { shareUrl: () => shareUrl(), shareText: () => shareText(), handoff: () => handoffNeeded(), prompt: () => prompt, notice: () => notice, lobbyPlay: () => lobbyPlay, receive: t => { receiveToken(t); render(); } } };
 })();

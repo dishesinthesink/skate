@@ -457,3 +457,28 @@ html,body{overflow-x:hidden;max-width:100%;width:100%}
 .skchip.done{background:#b9f5c9;box-shadow:inset 0 0 0 3px #1faa55,0 3px 0 rgba(0,60,20,.6)}
 .skselcount{float:right;color:#ffb27a;letter-spacing:.06em}
 .skbtn[disabled]{opacity:.55;box-shadow:0 4px 0 rgba(0,0,0,.4)}
+
+/* ---------- v0.9.0: S.K.A.T.E. shareable turn links (Send Link / Pass & Play, handoff card, incoming link banner) ---------- */
+.skplaylbl{margin-top:4px}
+.skplay{display:flex;gap:6px;background:rgba(0,0,0,.35);border-radius:14px;padding:5px;margin-bottom:8px}
+.skplaybtn{flex:1;min-width:0;min-height:54px;border:0;border-radius:11px;background:transparent;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-weight:900;letter-spacing:.06em}
+.skplaybtn b{font-size:15px}
+.skplaybtn small{font-size:11px;font-weight:800;opacity:.75;text-transform:uppercase;letter-spacing:.04em}
+.skplaybtn.on{background:#7fe3ff;color:#08161c;box-shadow:0 3px 0 rgba(0,0,0,.55)}
+.skplaybtn.on small{opacity:.85}
+.skhandoff{margin-top:12px;text-align:center;box-shadow:0 4px 0 rgba(0,0,0,.5),inset 0 0 0 2px rgba(255,122,26,.55)}
+.skhandoff .skh{color:#ffb27a}
+.skrecap{font-weight:900;font-size:20px;line-height:1.2;padding:10px 12px;border-radius:12px;background:#f6efdc;color:#1a1208;transform:rotate(-.8deg);box-shadow:0 3px 0 rgba(0,0,0,.5);overflow-wrap:anywhere}
+.skhandoff .skp{font-size:14px;opacity:.85;margin-top:12px}
+.skcopymsg{min-height:20px;margin-top:6px;font-weight:900;font-size:14px;letter-spacing:.06em;color:#5fff9a;text-transform:uppercase}
+.skor{margin-top:4px;font-size:12px;font-weight:900;letter-spacing:.14em;text-transform:uppercase;opacity:.55}
+.skbtn.sklocal{font-size:14px}
+.sknotice{margin:0 0 12px;padding:12px 14px;border-radius:16px;background:#f6efdc;color:#1a1208;text-align:center;transform:rotate(-.6deg);box-shadow:0 4px 0 rgba(0,0,0,.6)}
+.sknotice small{display:block;font-size:10px;font-weight:900;letter-spacing:.16em;opacity:.6}
+.sknotice b{display:block;margin-top:3px;font-size:19px;line-height:1.2;font-weight:900;overflow-wrap:anywhere}
+.sknotice.ok{background:#b9f5c9}
+.sknotice.bad{background:#ffd2c9}
+.sknotice.win{background:#ffe49a}
+.skprompt{margin:0 0 12px;padding:12px 14px;border-radius:16px;background:rgba(255,210,74,.14);box-shadow:inset 0 0 0 2px rgba(255,210,74,.6);text-align:center}
+.skprompt.bad{background:rgba(190,60,40,.3);box-shadow:inset 0 0 0 2px rgba(255,120,100,.6)}
+.skprompt p{margin:0 0 4px;font-weight:800;font-size:15px;line-height:1.35}
