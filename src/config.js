@@ -49,7 +49,7 @@
       airShowMs: 90,          // only report 'IN THE AIR' to the UI after this much uninterrupted free-fall
       clipDps: 1950,          // gyro saturation guard (iPhone gyro full scale ~2000 deg/s)
       maxGapMs: 60,           // flag gaps between samples above this
-      // --- v0.8.3 flat-spin centrifugal immunity (fast 360/540/720 shove-its lift |axy| = w^2 r to 1.5-2.3 g while |az| ~ 0.02 g)
+      // --- v0.8.4 flat-spin centrifugal immunity (fast 360/540/720 shove-its lift |axy| = w^2 r to 1.5-2.3 g while |az| ~ 0.02 g)
       flatSpinDps: 400,       // screen-normal |gamma| above this ...
       flatSpinRatio: 1.5,     // ... and dominating hypot(alpha, beta) by this factor => use |az|/g for free-fall
       flatSpinMinPreGz: 0.55, // pre-launch gravity |gz| required when entering free-fall via |az| (blocks vertical hand twists)
@@ -98,8 +98,8 @@
       { flip: 0, shove: 0,  name: 'Ollie',                  sub: 'no rotation',                   pts: 10 },
       { flip: 0, shove: 1,  name: 'Pop Shove-It',           sub: 'backside 180',                  pts: 25 },
       { flip: 0, shove: -1, name: 'Frontside Pop Shove-It', sub: 'frontside 180',                 pts: 25 },
-      { flip: 0, shove: 2,  name: '360 Shove-It',           sub: 'backside 360',                  pts: 45 },
-      { flip: 0, shove: -2, name: 'Frontside 360 Shove-It', sub: 'frontside 360',                 pts: 45 },
+      { flip: 0, shove: 2,  name: '360 Pop Shove-It',           sub: 'backside 360',                  pts: 45 },
+      { flip: 0, shove: -2, name: 'Frontside 360 Pop Shove-It', sub: 'frontside 360',                 pts: 45 },
       { flip: 1, shove: 0,  name: 'Kickflip',               sub: '',                              pts: 40 },
       { flip: -1, shove: 0, name: 'Heelflip',               sub: '',                              pts: 40 },
       { flip: 1, shove: 1,  name: 'Varial Kickflip',        sub: 'kickflip + backside 180',       pts: 65 },
@@ -117,9 +117,29 @@
     fallbackPts: { base: 10, perFlip: 30, perShove: 20 }
   };
 
-  SG.TRICK_NAMES = SG.DEFAULT_CONFIG.rules.map(r => r.name).concat(['540 Shove-It', 'Frontside 540 Shove-It', '720 Shove-It', 'Frontside 720 Shove-It', '540 Kickflip', '720 Heelflip', 'Impossible', 'BAILED']);
+  SG.TRICK_NAMES = SG.DEFAULT_CONFIG.rules.map(r => r.name).concat(['540 Pop Shove-It', 'Frontside 540 Pop Shove-It', '720 Pop Shove-It', 'Frontside 720 Pop Shove-It', '540 Kickflip', '720 Heelflip', 'Impossible', 'BAILED']);
 
-  SG.VERSION = '0.8.3';
+  /* v0.8.4: one canonical name per trick everywhere (game banner, Trick Guide, Lab dropdown, S.K.A.T.E.).
+   * Legacy names from older versions / saved data map onto the canonical spelling:
+   *   "360 Shove-It" -> "360 Pop Shove-It", "Frontside Shove-It" -> "Frontside Pop Shove-It", "Shove-It" -> "Pop Shove-It",
+   *   "Shove It" / "Shoveit" hyphenation, "FS" -> "Frontside", "BS" -> (backside is the default, dropped), "Tre Flip" -> "360 Flip". */
+  SG.canonicalTrickName = function (name) {
+    if (name == null) return name;
+    let n = String(name).replace(/\s+/g, ' ').trim();
+    if (!n || n === 'Other' || n === 'BAILED') return n;
+    n = n.replace(/\bshove[ -]?it\b/ig, 'Shove-It');
+    n = n.replace(/^F\.?S\.?\s+/i, 'Frontside ').replace(/^Front[- ]Side\s+/i, 'Frontside ');
+    n = n.replace(/^B\.?S\.?\s+/i, '').replace(/^Back[- ]?side\s+/i, '');
+    n = n.replace(/\s+/g, ' ').trim();
+    if (/^(frontside )?(\d+ )?shove-it$/i.test(n)) n = n.replace(/shove-it$/i, 'Pop Shove-It');
+    if (/^(tre|trey)[ -]?flip$/i.test(n) || /^360 tre[ -]?flip$/i.test(n)) n = '360 Flip';
+    // use the canonical capitalization when it is a known trick
+    const known = (SG.TRICK_NAMES || []).concat(SG.INTENDED_TRICKS || []);
+    const hit = known.find(k => k.toLowerCase() === n.toLowerCase());
+    return hit || n;
+  };
+
+  SG.VERSION = '0.8.4';
   SG.CAL_KEY = 'skatephone.cal.v2';   // v2: axis mapping fixed; v1 learned values are discarded
 
   const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
@@ -192,8 +212,8 @@
    *      e.g. Dillon's v0.3 toss 4: air 293 deg vs burst 332 deg. */
   /* v0.4: "Trick I'm attempting" choices in the Kickflip Lab, and which long-axis roll direction each one implies.
    * +1 = kickflip direction, -1 = heelflip direction, 0 = no flip / unknown. */
-  SG.INTENDED_TRICKS = ['Ollie', 'Kickflip', 'Heelflip', 'Pop Shove-It', 'Frontside Shove-It', '360 Shove-It',
-    'Frontside 360 Shove-It', '540 Shove-It', 'Frontside 540 Shove-It', '720 Shove-It', 'Frontside 720 Shove-It',
+  SG.INTENDED_TRICKS = ['Ollie', 'Kickflip', 'Heelflip', 'Pop Shove-It', 'Frontside Pop Shove-It', '360 Pop Shove-It',
+    'Frontside 360 Pop Shove-It', '540 Pop Shove-It', 'Frontside 540 Pop Shove-It', '720 Pop Shove-It', 'Frontside 720 Pop Shove-It',
     'Varial Kickflip', 'Varial Heelflip', 'Hardflip', 'Inward Heelflip', '360 Flip', 'Laser Flip',
     'Double Kickflip', 'Double Heelflip', 'Other'];
   SG.intendedFlipDir = function (name) {
@@ -207,7 +227,8 @@
   // v0.5: does a detected trick name satisfy the intended one? ("Frontside Shove-It" is what the game calls "Frontside Pop Shove-It")
   const TRICK_ALIAS = { 'frontside pop shove-it': 'frontside shove-it', 'backside pop shove-it': 'pop shove-it' };
   SG.sameTrick = function (intended, got) {
-    const a = String(intended || '').toLowerCase(), b = String(got || '').toLowerCase();
+    // v0.8.4: compare canonical names, so legacy labels ("360 Shove-It", "Frontside Shove-It", "Tre Flip") still match
+    const a = String(SG.canonicalTrickName(intended) || '').toLowerCase(), b = String(SG.canonicalTrickName(got) || '').toLowerCase();
     return !!a && (a === b || (TRICK_ALIAS[b] || b) === (TRICK_ALIAS[a] || a));
   };
   // a "burst" record that is not a throw attempt at all: a sub-150 ms jolt or < 90 deg of total rotation (hand bump / catch / pocket)

@@ -34,7 +34,7 @@
       const o = JSON.parse(localStorage.getItem(KEY));
       if (!o || !o.state) return;
       const s = M.fromJSON(o.state);
-      if (s.phase === 'countdown' || s.phase === 'recording' || s.phase === 'review') { s.phase = 'ready'; s.attempts = []; s.selected = null; }
+      if (s.phase === 'countdown' || s.phase === 'recording' || s.phase === 'review') { s.phase = 'ready'; s.attempts = []; s.selected = null; s.selectedIds = []; }
       S = s;
     } catch (e) { /* ignore */ }
   }
@@ -71,7 +71,7 @@
   function hideOverlay() {
     open = false;
     stopTimers();
-    if (S.phase === 'countdown' || S.phase === 'recording' || S.phase === 'review') { resumePhase = S.phase; S.phase = 'ready'; S.attempts = []; S.selected = null; }
+    if (S.phase === 'countdown' || S.phase === 'recording' || S.phase === 'review') { resumePhase = S.phase; S.phase = 'ready'; S.attempts = []; S.selected = null; S.selectedIds = []; }
     save();
     unmountNameInputs();
     editingNames = false;
@@ -189,6 +189,7 @@
     switch (name) {
       case 'editnames': editingNames = true; break;
       case 'donenames': readNames(); unmountNameInputs(); editingNames = false; break;
+      case 'diff': S = M.setDifficulty(S, arg); break;
       case 'start': readNames(); unmountNameInputs(); editingNames = false; releaseText('skate-start'); S = M.start(S); break;
       case 'ready': getReady(); return;
       case 'cancel': cancelCountdown(); return;
@@ -219,9 +220,24 @@
       '<div class="skpl p' + i + (live && S.turn === i ? ' turn' : '') + (S.winner != null && S.winner !== i ? ' out' : '') + '">' +
       '<div class="skpn"><span class="sknm">' + esc(S.players[i].name) + '</span>' + (S.started && S.setter === i && S.phase !== 'over' ? '<span class="skrole">SETTER</span>' : '') + '</div>' +
       pips(i) + (live && S.turn === i ? '<div class="skturnlbl">' + (S.role === 'set' ? 'SETTING' : 'MATCHING') + '</div>' : '<div class="skturnlbl">&nbsp;</div>') +
-      '</div>').join('<div class="skvs">VS</div>') + '</div>';
+      '</div>').join('<div class="skvs">VS</div>') + '</div>' +
+      (S.started && S.phase !== 'lobby' ? '<div class="skdiffbadge" id="skDiffBadge">' + esc(M.difficultyBadge(S)) + '</div>' : '');
   }
   const inches = airMs => airMs == null ? null : 9.80665 * Math.pow(airMs / 1000, 2) / 8 * 39.3701;   // toss height from air time, imperial
+
+  // ---------- v0.8.4 difficulty helpers ----------
+  const Nreq = () => M.required(S);
+  const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
+  const setTitle = me => Nreq() === 1 ? esc(up(me)) + ' — SET A TRICK' : esc(up(me)) + ' — SET ' + Nreq() + ' TRICKS';
+  const listUp = list => list.map(t => esc(up(t))).join(' · ');
+  // target checklist: which target chips are covered by the given landed names (duplicates consume one each)
+  function targetChips(names, cls) {
+    const targets = M.challengeList(S);
+    const cov = M.coverTargets(targets, names);
+    return '<div class="sktargets' + (cls ? ' ' + cls : '') + '" id="skTargets"><small>' + (targets.length === 1 ? 'MATCH THIS TRICK' : 'MATCH ' + targets.length + ' TRICKS') + '</small>' +
+      '<div class="skchips">' + targets.map((t, i) => '<span class="skchip' + (cov[i] ? ' done' : '') + '">' + (cov[i] ? '<i>✓</i>' : '') + esc(up(t)) + '</span>').join('') + '</div></div>';
+  }
+  const matchTitle = () => { const t = M.challengeList(S); return t.length === 1 ? 'MATCH: ' + esc(up(t[0])) : 'MATCH ' + t.length + ' TRICKS'; };
 
   function banners() {
     const list = M.landed(S).slice().reverse();
@@ -229,13 +245,26 @@
     return '<ul class="skbanners" id="skBanners">' + list.map((a, k) => {
       const h = inches(a.airMs);
       const stats = ['attempt #' + a.n, a.airMs != null ? (a.airMs / 1000).toFixed(2) + ' s air' : '', h != null ? '~' + Math.round(h) + ' in high' : '', a.landing === 'sloppy' ? 'sketchy' : ''].filter(Boolean).join(' · ');
-      const sel = S.selected === a.id;
+      const ids = M.selectedIds(S), at = ids.indexOf(a.id), sel = at >= 0, N = Nreq();
+      const badge = !sel ? '' : (N === 1 ? 'SELECTED' : (at + 1) + '/' + N);
       return '<li><button type="button" class="skbanner' + (sel ? ' sel' : '') + (a.match ? ' match' : '') + (k % 2 ? ' alt' : '') + '" data-id="' + a.id + '" aria-pressed="' + sel + '">' +
         '<span class="skbn">' + esc(up(a.name)) + '</span><span class="skbs">' + esc(stats) + '</span>' +
-        (a.match ? '<span class="skmatch">MATCH!</span>' : '') + (sel ? '<span class="sksel">SELECTED</span>' : '') + '</button></li>';
+        (a.match ? '<span class="skmatch">MATCH!</span>' : '') + (sel ? '<span class="sksel">' + badge + '</span>' : '') + '</button></li>';
     }).join('') + '</ul>';
   }
   const btn = (name, label, cls) => '<button type="button" class="skbtn ' + (cls || '') + '" data-act="' + name + '">' + label + '</button>';
+
+  function difficultyPicker() {
+    const cur = M.DIFFICULTIES[S.difficulty] ? S.difficulty : 'easy';
+    const desc = { easy: 'Set 1 trick per turn — the classic game.', medium: 'Set 2 tricks per turn; your opponent must match both (any order).', hard: 'Set 3 tricks per turn; your opponent must match all three (any order).' };
+    return '<div class="sklbl skdifflbl" id="skDiffLbl">Difficulty</div>' +
+      '<div class="skdiff" id="skDiff" role="radiogroup" aria-label="Difficulty">' + ['easy', 'medium', 'hard'].map(d => {
+        const n = M.DIFFICULTIES[d];
+        return '<button type="button" class="skdiffbtn' + (d === cur ? ' on' : '') + '" data-act="diff" data-diff="' + d + '" role="radio" aria-checked="' + (d === cur) + '">' +
+          '<b>' + d.toUpperCase() + '</b><small>' + n + (n === 1 ? ' trick' : ' tricks') + '</small></button>';
+      }).join('') + '</div>' +
+      '<p class="skdiffdesc" id="skDiffDesc">' + desc[cur] + ' 30 seconds per turn.</p>';
+  }
 
   function body() {
     const me = S.players[S.turn].name, them = S.players[M.other(S.turn)].name;
@@ -249,46 +278,79 @@
               btn('donenames', 'DONE', 'ghost')
             : '<div class="sknames">' + [0, 1].map(i => '<div class="sknamechip"><small>PLAYER ' + (i + 1) + (i === 0 ? ' · SETS FIRST' : '') + '</small><b>' + esc(S.players[i].name) + '</b></div>').join('<span class="skvs">VS</span>') + '</div>' +
               btn('editnames', 'EDIT NAMES', 'ghost')) +
+          difficultyPicker() +
           btn('start', 'START MATCH', 'primary big') + '</div>';
       case 'ready': {
         const match = S.role === 'match';
         return '<div class="skcard skready' + (match ? ' ismatch' : '') + '">' +
-          (match ? '<div class="skwho">' + esc(up(me)) + '</div><div class="sktarget"><small>MATCH THIS TRICK</small><b>MATCH: ' + esc(up(S.challenge)) + '</b></div>'
-            : '<div class="skwho skwhoset">' + esc(up(me)) + ' — SET A TRICK</div>') +
-          '<p class="skp">' + (match ? 'Land the same trick within 30 seconds, then tap its banner to submit.' : 'Land any trick within 30 seconds, then tap its banner to challenge ' + esc(them) + '.') + '</p>' +
+          (match ? '<div class="skwho">' + esc(up(me)) + '</div>' + (Nreq() === 1 ? '<div class="sktarget"><small>MATCH THIS TRICK</small><b>MATCH: ' + esc(up(M.challengeList(S)[0])) + '</b></div>' : targetChips([], 'big'))
+            : '<div class="skwho skwhoset">' + setTitle(me) + '</div>') +
+          '<p class="skp">' + (match
+            ? (Nreq() === 1 ? 'Land the same trick within 30 seconds, then tap its banner to submit.' : 'Land all ' + Nreq() + ' tricks within 30 seconds (any order), then tap their banners to submit.')
+            : (Nreq() === 1 ? 'Land any trick within 30 seconds, then tap its banner to challenge ' + esc(them) + '.' : 'Land ' + Nreq() + ' tricks within 30 seconds, then tap ' + Nreq() + ' banners to challenge ' + esc(them) + '.')) + '</p>' +
           '<p id="skNote" class="sknote" hidden></p>' +
           btn('ready', 'GET READY (3-2-1)', 'primary big') + '</div>';
       }
       case 'countdown':
-        return '<div class="skcountwrap"><div class="skcountrole">' + (S.role === 'match' ? 'MATCH: ' + esc(up(S.challenge)) : esc(up(me)) + ' — SET A TRICK') + '</div>' +
+        return '<div class="skcountwrap"><div class="skcountrole">' + (S.role === 'match' ? matchTitle() + (Nreq() > 1 ? ': ' + listUp(M.challengeList(S)) : '') : setTitle(me)) + '</div>' +
           '<div id="skCount" class="skcount" aria-live="assertive">' + cdN + '</div>' +
           '<div class="skcountprompt">Hold phone flat, screen up — get ready</div>' +
           btn('cancel', 'CANCEL', 'ghost') + '</div>';
       case 'recording':
       case 'review': {
         const review = S.phase === 'review';
-        const sel = S.selected != null ? S.attempts.find(a => a.id === S.selected) : null;
+        const N = Nreq();
+        const ids = M.selectedIds(S);
+        const picked = M.selectedAttempts(S);
         const match = S.role === 'match';
-        let top = '<div class="skrecrole">' + (match ? '<b class="skt">MATCH: ' + esc(up(S.challenge)) + '</b>' : '<b>' + esc(up(me)) + ' — SET A TRICK</b>') + '</div>';
+        const targets = M.challengeList(S);
+        const pickedNames = picked.map(a => a.name);
+        const landedNames = M.landed(S).map(a => a.name);
+        // checklist: checked by the selected banners; before anything is selected, by what has been landed
+        const chipNames = ids.length ? pickedNames : landedNames;
+        let top = '<div class="skrecrole">' + (match
+          ? (N === 1 ? '<b class="skt">MATCH: ' + esc(up(targets[0])) + '</b>' : targetChips(chipNames, 'rec'))
+          : '<b>' + setTitle(me) + '</b>') + '</div>';
         if (!review) top += '<div id="skTimer" class="sktimer"><span class="sktl">TIME LEFT</span><span class="sktv"><span id="skTime">30.0</span><small>s</small></span><div class="skbar"><i id="skBar"></i></div></div>';
-        else top += '<div class="sktimesup">Time\'s up — tap a landed trick to submit</div>';
+        else top += '<div class="sktimesup">' + (N === 1 ? 'Time\'s up — tap a landed trick to submit' : 'Time\'s up — select ' + N + ' tricks to submit') + '</div>';
         let bottom = '';
-        if (sel) bottom += btn('submit', 'SUBMIT ' + esc(up(sel.name)) + (match && !sel.match ? ' (NOT A MATCH → LETTER)' : ''), sel.match || !match ? 'primary big' : 'warn big');
-        else bottom += '<div class="skhint">' + (review ? 'Tap the trick you landed, then SUBMIT.' : 'After you land a trick, tap its banner to select it.') + '</div>';
-        if (review) bottom += btn('none', match ? 'NO MATCH — TAKE A LETTER' : 'NO TRICK — PASS SET TO ' + esc(up(them)), 'ghost');
-        return top + '<div id="skToast" class="sktoast" hidden></div><div class="sklistlbl">LANDED TRICKS <small>newest first</small></div>' + banners() + '<div class="skactions">' + bottom + '</div>';
+        if (ids.length >= N && picked.length >= N) {
+          if (N === 1) {
+            const sel = picked[0];
+            bottom += btn('submit', 'SUBMIT ' + esc(up(sel.name)) + (match && !sel.match ? ' (NOT A MATCH → LETTER)' : ''), sel.match || !match ? 'primary big' : 'warn big');
+          } else if (!match) {
+            bottom += btn('submit', 'SUBMIT ' + N + ' TRICKS', 'primary big');
+          } else {
+            const full = M.multisetMatch(pickedNames, targets);
+            bottom += btn('submit', full ? 'SUBMIT MATCH (' + N + '/' + N + ')' : 'SUBMIT MATCH (NOT A FULL MATCH → LETTER)', full ? 'primary big' : 'warn big');
+          }
+        } else {
+          const left = N - ids.length;
+          if (N === 1) bottom += '<div class="skhint">' + (review ? 'Tap the trick you landed, then SUBMIT.' : 'After you land a trick, tap its banner to select it.') + '</div>';
+          else bottom += '<button type="button" class="skbtn primary big" data-act="noop" disabled>SELECT ' + (ids.length ? plural(left, 'MORE TRICK').toUpperCase() : plural(N, 'TRICK').toUpperCase()) + '</button>';
+        }
+        if (review) bottom += btn('none', match ? 'NO MATCH — TAKE A LETTER' : (N === 1 ? 'NO TRICK — PASS SET TO ' : 'PASS SET TO ') + esc(up(them)), 'ghost');
+        return top + '<div id="skToast" class="sktoast" hidden></div><div class="sklistlbl">LANDED TRICKS <small>newest first</small>' +
+          (N > 1 ? ' <span class="skselcount" id="skSelCount">' + ids.length + '/' + N + ' selected</span>' : '') + '</div>' + banners() + '<div class="skactions">' + bottom + '</div>';
       }
       case 'result': {
         const r = S.result || {};
         const nxt = S.players[r.next] ? S.players[r.next].name : '';
-        let title = '', detail = '', cls = '';
-        if (r.type === 'set') { title = 'CHALLENGE SET!'; detail = esc(S.players[r.by].name) + ' set <b>' + esc(up(r.trick)) + '</b>. ' + esc(nxt) + ' must match it.'; cls = 'set'; }
-        else if (r.type === 'matched') { title = 'CLEAN MATCH!'; detail = esc(S.players[r.by].name) + ' matched <b>' + esc(up(r.trick)) + '</b> — no letter. ' + esc(nxt) + ' sets next.'; cls = 'ok'; }
-        else if (r.type === 'failedSet') { title = 'TIME\'S UP — NO TRICK LANDED'; detail = 'No letter. The set passes to ' + esc(nxt) + '.'; cls = 'bad'; }
+        let title = '', detail = '', cls = '', detail2 = '';
+        const rTricks = Array.isArray(r.tricks) && r.tricks.length ? r.tricks : (r.trick ? [r.trick] : []);
+        const multi = rTricks.length > 1;
+        if (r.type === 'set') { title = multi ? 'CHALLENGE SET — ' + rTricks.length + ' TRICKS!' : 'CHALLENGE SET!'; detail = esc(S.players[r.by].name) + ' set <b>' + listUp(rTricks) + '</b>. ' + esc(nxt) + ' must match ' + (multi ? 'all ' + rTricks.length : 'it') + '.'; cls = 'set'; }
+        else if (r.type === 'matched') { title = 'CLEAN MATCH!'; detail = esc(S.players[r.by].name) + ' matched <b>' + listUp(rTricks) + '</b> — no letter. ' + esc(nxt) + ' sets next.'; cls = 'ok'; }
+        else if (r.type === 'failedSet') {
+          if (r.need > 1 && r.landed > 0) { title = 'TIME\'S UP — LANDED ' + r.landed + ' OF ' + r.need + ' TRICKS'; detail = 'Not enough tricks for this set. No letter. The set passes to ' + esc(nxt) + '.'; }
+          else { title = 'TIME\'S UP — NO TRICK LANDED'; detail = 'No letter. The set passes to ' + esc(nxt) + '.'; }
+          cls = 'bad';
+        }
         else if (r.type === 'letter') {
-          title = r.reason === 'none' ? (r.timedOut === false ? 'NO MATCH' : 'TIME\'S UP — COULDN\'T MATCH ' + esc(up(r.trick))) : 'NO MATCH';
-          if (r.reason === 'wrong') title = esc(up(r.submitted)) + ' ≠ ' + esc(up(r.trick));
-          detail = esc(S.players[r.by].name) + ' gets the letter <b class="skletter">' + r.letter + '</b> (' + esc(M.lettersOf(S, r.by).split('').join('.')) + '). ' + esc(nxt) + ' sets again.';
+          title = r.reason === 'none' ? (r.timedOut === false ? 'NO MATCH' : (r.need > 1 && r.landed > 0 ? 'TIME\'S UP — LANDED ' + r.landed + ' OF ' + r.need + ' TRICKS' : 'TIME\'S UP — COULDN\'T MATCH ' + listUp(rTricks))) : 'NO MATCH';
+          if (r.reason === 'wrong') title = (multi || (r.submittedTricks && r.submittedTricks.length > 1)) ? 'NO FULL MATCH' : esc(up(r.submitted)) + ' ≠ ' + esc(up(r.trick));
+          if (r.reason === 'wrong' && (multi || (r.submittedTricks && r.submittedTricks.length > 1))) detail2 = 'Submitted <b>' + listUp(r.submittedTricks || [r.submitted]) + '</b>, needed <b>' + listUp(rTricks) + '</b>. ';
+          detail = detail2 + esc(S.players[r.by].name) + ' gets the letter <b class="skletter">' + r.letter + '</b> (' + esc(M.lettersOf(S, r.by).split('').join('.')) + '). ' + esc(nxt) + ' sets again.';
           cls = 'bad';
         }
         let extra = '';
@@ -300,13 +362,15 @@
         const w = S.winner, l = M.other(w);
         const rows = S.log.map(x => {
           const who = esc(S.players[x.by].name);
-          if (x.type === 'set') return who + ' set ' + esc(up(x.trick));
-          if (x.type === 'matched') return who + ' matched ' + esc(up(x.trick));
+          const xt = Array.isArray(x.tricks) && x.tricks.length ? listUp(x.tricks) : esc(up(x.trick));
+          const xs = Array.isArray(x.submittedTricks) && x.submittedTricks.length ? listUp(x.submittedTricks) : esc(up(x.submitted));
+          if (x.type === 'set') return who + ' set ' + xt;
+          if (x.type === 'matched') return who + ' matched ' + xt;
           if (x.type === 'failedSet') return who + ' missed the set';
-          return who + ' got ' + x.letter + (x.reason === 'wrong' ? ' (' + esc(up(x.submitted)) + ' ≠ ' + esc(up(x.trick)) + ')' : ' (no match for ' + esc(up(x.trick)) + ')');
+          return who + ' got ' + x.letter + (x.reason === 'wrong' ? ' (' + xs + ' ≠ ' + xt + ')' : ' (no match for ' + xt + ')');
         });
         return '<div class="skcard skvictory"><div class="skvtrophy">★</div><div class="skrtitle">' + esc(up(S.players[w].name)) + ' WINS!</div>' +
-          '<p class="skp">' + esc(S.players[l].name) + ' spelled <b>S.K.A.T.E.</b></p>' +
+          '<p class="skp">' + esc(S.players[l].name) + ' spelled <b>S.K.A.T.E.</b></p><div class="skdiffbadge">' + esc(M.difficultyBadge(S)) + '</div>' +
           '<div class="sksum">' + [0, 1].map(i => '<div>' + esc(S.players[i].name) + ': <b>' + (M.lettersOf(S, i) || '—') + '</b></div>').join('') + '</div>' +
           '<ol class="sklog">' + rows.map(x => '<li>' + x + '</li>').join('') + '</ol>' +
           btn('new', 'PLAY AGAIN', 'primary big') + btn('close', 'BACK TO GAME', 'ghost') + '</div>';
@@ -325,7 +389,7 @@
     const keepScroll = bodyEl.scrollTop;
     bodyEl.innerHTML = body();
     bodyEl.scrollTop = keepScroll;
-    bodyEl.querySelectorAll('[data-act]').forEach(b => b.addEventListener('click', () => act(b.dataset.act)));
+    bodyEl.querySelectorAll('[data-act]').forEach(b => b.addEventListener('click', () => act(b.dataset.act, b.dataset.diff)));
     bodyEl.querySelectorAll('.skbanner').forEach(b => deliberate(b, () => pickBanner(+b.dataset.id)));
     ['skName0', 'skName1'].forEach((id, i) => {
       const el = $(id); if (!el) return;

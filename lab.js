@@ -10,6 +10,7 @@
   const INTENT_KEY = 'skatephone.intended.v1';
   let intended = null;
   try { intended = localStorage.getItem(INTENT_KEY) || null; } catch (e) { /* ignore */ }
+  if (intended && SG.canonicalTrickName) intended = SG.canonicalTrickName(intended);   // v0.8.4: legacy "720 Shove-It" -> "720 Pop Shove-It"
   if (intended && SG.INTENDED_TRICKS.indexOf(intended) < 0) intended = null;
   const f0 = x => (x == null || !isFinite(x) ? '-' : Math.round(x));
   const sgn = x => (x >= 0 ? '+' : '') + Math.round(x);

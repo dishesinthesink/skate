@@ -11,14 +11,14 @@ const near = (a, b, e) => Math.abs(a - b) <= (e == null ? 1e-6 : e);
 const D2R = Math.PI / 180;
 
 console.log('== data table ==');
-const need = ['Ollie', 'Kickflip', 'Heelflip', 'Pop Shove-It', 'Frontside Pop Shove-It', '360 Shove-It', 'Varial Kickflip', 'Varial Heelflip', 'Hardflip', 'Laser Flip', '360 Flip', '540 Shove-It', '720 Shove-It'];
+const need = ['Ollie', 'Kickflip', 'Heelflip', 'Pop Shove-It', 'Frontside Pop Shove-It', '360 Pop Shove-It', 'Varial Kickflip', 'Varial Heelflip', 'Hardflip', 'Laser Flip', '360 Flip', '540 Pop Shove-It', '720 Pop Shove-It'];
 check('has every trick the brief asks for (+ Inward Heelflip, doubles)', need.every(n => G.tricks.some(t => t.name === n)) && G.tricks.some(t => t.name === 'Inward Heelflip') && G.tricks.some(t => t.name === 'Double Kickflip'), G.tricks.length + ' tricks');
 check('180 / 360 / 540 / 720 spins are all in the guide', ['pop-shove-it', '360-shove-it', '540-shove-it', '720-shove-it'].every(id => G.find(id) && G.spinLabels[id]) &&
   [1, 2, 3, 4].every(n => G.tricks.some(t => !t.flip && t.shove === n)));
 check('unique ids; every entry has display, blurb, group and integer units', new Set(G.tricks.map(t => t.id)).size === G.tricks.length &&
   G.tricks.every(t => t.display && t.blurb && t.group && Number.isInteger(t.flip) && Number.isInteger(t.shove)));
 check('table stores whole units only (no degrees typed in the table)', G.tricks.every(t => !('flipDeg' in t) && !('yawDeg' in t)));
-check('every guide trick exists in the rule table or is a classifier fallback name', G.tricks.every(t => cfgBase.rules.some(r => r.name === t.name) || /^\d+ Shove-It$/.test(t.name)));
+check('every guide trick exists in the rule table or is a classifier fallback name', G.tricks.every(t => cfgBase.rules.some(r => r.name === t.name) || /^\d+ Pop Shove-It$/.test(t.name)));
 check('every classifier rule is in the guide (except triples and the frontside 360 shove-it, deliberately left out of a basic guide)', cfgBase.rules.filter(r => !/Triple|Frontside 360/.test(r.name)).every(r => G.tricks.some(t => t.name === r.name && t.flip === r.flip && t.shove === r.shove)));
 
 console.log('== sign conventions (default config) ==');

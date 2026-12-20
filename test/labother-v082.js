@@ -1,4 +1,4 @@
-// v0.8.2: Lab 540/720 Shove-It options + Other / mismatch / non-flip recording fix.
+// v0.8.2: Lab 540/720 Pop Shove-It options + Other / mismatch / non-flip recording fix.
 const fs = require('fs'), path = require('path'), http = require('http'), { spawn, execSync } = require('child_process');
 const root = path.join(__dirname, '..');
 const rd = f => fs.readFileSync(path.join(root, f), 'utf8');
@@ -13,11 +13,11 @@ require('../src/classifier.js');
 const Engine = require('../src/engine.js');
 const synth = require('../src/synth.js');
 
-const expectedOpts = ['Frontside 360 Shove-It', '540 Shove-It', 'Frontside 540 Shove-It', '720 Shove-It', 'Frontside 720 Shove-It', 'Other'];
+const expectedOpts = ['Frontside 360 Pop Shove-It', '540 Pop Shove-It', 'Frontside 540 Pop Shove-It', '720 Pop Shove-It', 'Frontside 720 Pop Shove-It', 'Other'];
 for (const opt of expectedOpts) {
   check('SG.INTENDED_TRICKS includes ' + opt, SG.INTENDED_TRICKS.indexOf(opt) >= 0);
 }
-for (const [f, s, name] of [[0, 3, '540 Shove-It'], [0, -3, 'Frontside 540 Shove-It'], [0, 4, '720 Shove-It'], [0, -4, 'Frontside 720 Shove-It']]) {
+for (const [f, s, name] of [[0, 3, '540 Pop Shove-It'], [0, -3, 'Frontside 540 Pop Shove-It'], [0, 4, '720 Pop Shove-It'], [0, -4, 'Frontside 720 Pop Shove-It']]) {
   const cfg = JSON.parse(JSON.stringify(cfgBase));
   const throws = [];
   const e = new Engine(cfg, { onThrow: r => throws.push(r) });
@@ -29,8 +29,8 @@ for (const [f, s, name] of [[0, 3, '540 Shove-It'], [0, -3, 'Frontside 540 Shove
 {
   // learnFromThrows with non-flip / Other throws succeeds and preserves flipSign
   const spinItems = [1, 2, 3, 4, 5].map(() => ({ flipDeg: 8, yawDeg: -710, airMs: 420, airP80G: 0.35, minAG: 0.15, peakGamma: 1600, peakRoll: 90 }));
-  const L1 = SG.learnFromThrows(spinItems, 'regular', '720 Shove-It', 1);
-  check('learnFromThrows: 5x 720 Shove-It succeeds without error', !L1.error && L1.n === 5 && L1.flipSign === 1 && L1.flipMin == null && L1.ffEnterG != null, JSON.stringify(L1));
+  const L1 = SG.learnFromThrows(spinItems, 'regular', '720 Pop Shove-It', 1);
+  check('learnFromThrows: 5x 720 Pop Shove-It succeeds without error', !L1.error && L1.n === 5 && L1.flipSign === 1 && L1.flipMin == null && L1.ffEnterG != null, JSON.stringify(L1));
   const L2 = SG.learnFromThrows(spinItems, 'regular', 'Other', -1);
   check('learnFromThrows: 5x Other succeeds and keeps existing flipSign', !L2.error && L2.n === 5 && L2.flipSign === -1 && L2.flipMin == null, JSON.stringify(L2));
 }
@@ -98,20 +98,20 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     check('Other: Ollie + BAILED both recorded in labThrows & upload payload', payload.throws.length === 2 && payload.throws[0].intended === 'Other' && payload.throws[0].result.name === 'Ollie' && payload.throws[1].intended === 'Other' && payload.throws[1].result.name === 'BAILED', JSON.stringify(payload.throws.map(t => [t.intended, t.result.name])));
     check('Other: tally shows 2/2 detected', /Other[\s\S]*2\/2 detected/.test(await ev("document.getElementById('tally').innerText")));
 
-    // ---- 720 Shove-It: mismatches (Ollie, BAILED) AND match (720 Shove-It) all record ----
-    await setIntent('720 Shove-It');
+    // ---- 720 Pop Shove-It: mismatches (Ollie, BAILED) AND match (720 Pop Shove-It) all record ----
+    await setIntent('720 Pop Shove-It');
     await simTrick(0, 0); // Ollie (mismatch)
     badge = await ev("document.querySelector('#verdict .match') && document.querySelector('#verdict .match').textContent");
-    check('720 Shove-It + Ollie mismatch: badge says MISS — recorded', /MISS.*recorded/i.test(String(badge)), String(badge));
+    check('720 Pop Shove-It + Ollie mismatch: badge says MISS — recorded', /MISS.*recorded/i.test(String(badge)), String(badge));
     await simBail(); // BAILED (mismatch)
-    await simTrick(0, 4); // actual 720 Shove-It (match)
+    await simTrick(0, 4); // actual 720 Pop Shove-It (match)
     badge = await ev("document.querySelector('#verdict .match') && document.querySelector('#verdict .match').textContent");
-    check('720 Shove-It + 720 Shove-It: badge says MATCH', /^MATCH/.test(String(badge)), String(badge));
+    check('720 Pop Shove-It + 720 Pop Shove-It: badge says MATCH', /^MATCH/.test(String(badge)), String(badge));
     payload = await J('SGLab.buildPayload(true)');
-    const t720 = payload.throws.filter(t => t.intended === '720 Shove-It');
-    check('720 Shove-It: all 3 throws (Ollie, BAILED, 720 Shove-It) in upload payload', t720.length === 3 && t720.map(t => t.result.name).join(',') === 'Ollie,BAILED,720 Shove-It', JSON.stringify(t720.map(t => t.result.name)));
+    const t720 = payload.throws.filter(t => t.intended === '720 Pop Shove-It');
+    check('720 Pop Shove-It: all 3 throws (Ollie, BAILED, 720 Pop Shove-It) in upload payload', t720.length === 3 && t720.map(t => t.result.name).join(',') === 'Ollie,BAILED,720 Pop Shove-It', JSON.stringify(t720.map(t => t.result.name)));
 
-    // ---- Guided calibration with Other / 720 Shove-It counts non-flip throws ----
+    // ---- Guided calibration with Other / 720 Pop Shove-It counts non-flip throws ----
     await setIntent('Other');
     await ev("document.getElementById('calStart').click()"); await sleep(150);
     let calTxt = await ev("document.getElementById('calOut').textContent");

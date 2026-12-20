@@ -3,18 +3,26 @@
  * log, winner), so Phase 2 (challenge links) can serialise / hydrate it with toJSON() / fromJSON().
  *
  * Rules (classic S.K.A.T.E., 2 players, pass-and-play):
- *  - The SETTER lands a trick and submits it -> it becomes the challenge; the other player must MATCH it.
- *  - Setter lands nothing while setting -> the set passes to the other player, nobody gets a letter.
- *  - Defender submits the challenge trick -> CLEAN MATCH: no letter. The matcher becomes the new setter (they set next).
- *  - Defender submits a different trick, gives up ("Take a Letter") or lands nothing -> defender gets the next letter
+ *  - The SETTER lands trick(s) and submits them -> they become the challenge; the other player must MATCH them.
+ *  - Setter lands fewer than the required tricks while setting -> the set passes to the other player, nobody gets a letter.
+ *  - Defender submits the challenge trick(s) -> CLEAN MATCH: no letter. The matcher becomes the new setter (they set next).
+ *  - Defender submits different trick(s), gives up ("Take a Letter") or lands too few -> defender gets the next letter
  *    (S, K, A, T, E) and the setter sets again.
  *  - 5 letters = S.K.A.T.E. -> the other player wins.
+ *
+ * v0.8.4 difficulties (chosen in the lobby, default EASY):
+ *  - easy   : 1 trick per set / match (the original v0.8.0 game)
+ *  - medium : 2 tricks; hard: 3 tricks. The setter submits N distinct landed tricks; the defender must land and select N
+ *    distinct landed tricks whose names match the set as a MULTISET (order does not matter; two Kickflips set means the
+ *    defender needs two separate landed Kickflips). Matching everything -> clean match, otherwise -> letter.
+ *  - The 30 s window is the same for every difficulty.
+ *  - challenge stays the first / joined challenge string for v0.8.0 readers; challengeTricks holds the full list.
  *
  * Phases: lobby -> ready -> countdown -> recording -> (review) -> result -> ready ... -> over
  *   ready     : waiting for the player to tap GET READY
  *   countdown : 3, 2, 1 (UI timer)
  *   recording : GO + 30 s window; landed tosses are collected as attempts
- *   review    : time is up and at least one trick was landed: banners stay selectable
+ *   review    : time is up and at least N tricks were landed: banners stay selectable
  *   result    : outcome of the turn is shown (Pass phone to ...)
  *   over      : someone spelled S.K.A.T.E.
  */
@@ -23,20 +31,26 @@
   const SG = g.SG || (g.SG = {});
   const LETTERS = ['S', 'K', 'A', 'T', 'E'];
   const SCHEMA = 1;
+  const DIFFICULTIES = { easy: 1, medium: 2, hard: 3 };
+  const DIFFICULTY_LABELS = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
 
   const clone = o => JSON.parse(JSON.stringify(o));
   const cleanName = s => String(s == null ? '' : s).replace(/\s+/g, ' ').trim().slice(0, 16);
   const other = i => (i === 0 ? 1 : 0);
-  const norm = s => String(s || '').toLowerCase().replace(/[\s\-_]+/g, '');
+  // v0.8.4: compare canonical trick names so legacy labels ("360 Shove-It" vs "360 Pop Shove-It") are the same trick
+  const canon = s => (SG.canonicalTrickName ? SG.canonicalTrickName(s) : s);
+  const norm = s => String(canon(s) || '').toLowerCase().replace(/[\s\-_]+/g, '');
 
-  function create(names) {
+  function create(names, difficulty) {
     const n = names || [];
+    const diff = DIFFICULTIES[difficulty] ? difficulty : 'easy';
     return {
       schema: SCHEMA, mode: 'local',
       players: [{ name: cleanName(n[0]) || 'Player 1', letters: 0 }, { name: cleanName(n[1]) || 'Player 2', letters: 0 }],
-      setter: 0, turn: 0, role: 'set', challenge: null,
+      difficulty: diff, tricksRequired: DIFFICULTIES[diff],
+      setter: 0, turn: 0, role: 'set', challenge: null, challengeTricks: [],
       phase: 'lobby', started: false,
-      attempts: [], attemptSeq: 0, selected: null,
+      attempts: [], attemptSeq: 0, selected: null, selectedIds: [],
       result: null, winner: null, log: [], turnNo: 0
     };
   }
@@ -45,8 +59,36 @@
   const lettersOf = (s, i) => LETTERS.slice(0, s.players[i].letters).join('');
   const isLanded = a => !!a && a.landing !== 'bail';
   const landed = s => s.attempts.filter(isLanded);
+  const required = s => DIFFICULTIES[s && s.difficulty] || 1;
+  const challengeList = s => Array.isArray(s.challengeTricks) && s.challengeTricks.length ? s.challengeTricks.slice() : (s.challenge ? [String(s.challenge)] : []);
+  const joinTricks = list => (list || []).join(' · ');
   const matches = (name, challenge) => !!challenge && norm(name) === norm(challenge);
+  const inChallenge = (s, name) => challengeList(s).some(t => norm(t) === norm(name));
   const canSelect = s => s.phase === 'recording' || s.phase === 'review';
+  const selectedIds = s => Array.isArray(s.selectedIds) ? s.selectedIds.slice() : (s.selected != null ? [s.selected] : []);
+  const selectedAttempts = s => selectedIds(s).map(id => s.attempts.find(a => a.id === id)).filter(Boolean);
+
+  // order-independent multiset matching: every target trick must appear the same number of times among the submitted names
+  function multisetMatch(submitted, targets) {
+    const a = (submitted || []).map(norm), b = (targets || []).map(norm);
+    if (!b.length || a.length !== b.length) return false;
+    const count = arr => arr.reduce((m, k) => (m[k] = (m[k] || 0) + 1, m), {});
+    const ca = count(a), cb = count(b);
+    return Object.keys(cb).every(k => ca[k] === cb[k]) && Object.keys(ca).every(k => cb[k] === ca[k]);
+  }
+  // for each target trick (in order): is it covered by the given names? duplicates consume one name each
+  function coverTargets(targets, names) {
+    const pool = (names || []).map(norm);
+    return (targets || []).map(t => { const i = pool.indexOf(norm(t)); if (i < 0) return false; pool.splice(i, 1); return true; });
+  }
+
+  // lobby only
+  function setDifficulty(s, d) {
+    if (s.phase !== 'lobby' || !DIFFICULTIES[d]) return s;
+    s = clone(s);
+    s.difficulty = d; s.tricksRequired = DIFFICULTIES[d];
+    return s;
+  }
 
   function setNames(s, n0, n1) {
     s = clone(s);
@@ -59,7 +101,7 @@
   function start(s) {
     s = clone(s);
     if (s.phase !== 'lobby') return s;
-    s.started = true; s.setter = 0; s.turn = 0; s.role = 'set'; s.challenge = null; s.phase = 'ready';
+    s.started = true; s.setter = 0; s.turn = 0; s.role = 'set'; s.challenge = null; s.challengeTricks = []; s.phase = 'ready';
     return s;
   }
 
@@ -76,7 +118,7 @@
   function go(s) {
     s = clone(s);
     if (s.phase !== 'countdown') return s;
-    s.phase = 'recording'; s.attempts = []; s.selected = null; s.turnNo++;
+    s.phase = 'recording'; s.attempts = []; s.selected = null; s.selectedIds = []; s.turnNo++;
     return s;
   }
 
@@ -86,18 +128,30 @@
     if (s.phase !== 'recording') return s;
     const landing = a && a.landing ? a.landing : 'clean';
     s.attemptSeq++;
-    s.attempts.push({ id: s.attemptSeq, n: s.attempts.length + 1, name: String((a && a.name) || '?'), landing,
+    s.attempts.push({ id: s.attemptSeq, n: s.attempts.length + 1, name: String(canon((a && a.name) || '?')), landing,
       airMs: a && a.airMs != null ? Math.round(a.airMs) : null, tried: a && a.attempt ? String(a.attempt) : null,
-      match: s.role === 'match' && landing !== 'bail' && matches(a && a.name, s.challenge) });
+      match: s.role === 'match' && landing !== 'bail' && inChallenge(s, a && a.name) });
     return s;
   }
 
+  function setSelection(s, ids) {
+    s.selectedIds = ids;
+    s.selected = ids.length ? ids[ids.length - 1] : null;    // v0.8.0 compatibility: the most recently selected banner
+  }
+
+  // tap a landed banner: toggle it. With N = 1 (Easy) tapping another banner switches the single selection (v0.8.0 behaviour);
+  // with N > 1 at most N banners can be selected at once (a further tap is ignored until one is deselected).
   function select(s, id) {
-    s = clone(s);
     if (!canSelect(s)) return s;
     const a = s.attempts.find(x => x.id === id);
     if (!isLanded(a)) return s;
-    s.selected = s.selected === id ? null : id;     // tapping the selected banner again deselects it
+    s = clone(s);
+    const N = required(s);
+    let ids = selectedIds(s).filter(x => { const q = s.attempts.find(y => y.id === x); return isLanded(q); });
+    if (ids.indexOf(id) >= 0) ids = ids.filter(x => x !== id);
+    else if (N === 1) ids = [id];
+    else if (ids.length < N) ids.push(id);
+    setSelection(s, ids);
     return s;
   }
 
@@ -109,62 +163,99 @@
   }
 
   function finish(s, result) {
-    s.result = result; s.selected = null;
+    s.result = result; s.selected = null; s.selectedIds = [];
     s.log.push(Object.assign({ turnNo: s.turnNo }, result));
     if (s.winner == null) s.phase = 'result';
     return s;
   }
 
-  // submit the selected landed trick
-  function submit(s) {
+  // validate N distinct landed attempt ids; returns the attempts (in the given order) or null
+  function pickAttempts(s, ids, N) {
+    if (ids == null) return null;
+    if (!Array.isArray(ids)) ids = [ids];
+    ids = ids.map(Number);
+    if (ids.length !== N || new Set(ids).size !== N) return null;
+    const out = ids.map(id => s.attempts.find(a => a.id === id));
+    return out.every(isLanded) ? out : null;
+  }
+
+  // setter submits N landed tricks -> the challenge
+  function submitSet(s, ids) {
+    if (!canSelect(s) || s.role !== 'set') return s;
+    const N = required(s);
+    const picks = pickAttempts(s, ids === undefined ? selectedIds(s) : ids, N);
+    if (!picks) return s;
     s = clone(s);
-    if (!canSelect(s) || s.selected == null) return s;
-    const a = s.attempts.find(x => x.id === s.selected);
-    if (!isLanded(a)) return s;
-    const me = s.turn;
-    if (s.role === 'set') {
-      s.challenge = a.name;
-      const defender = other(me);
-      finish(s, { type: 'set', by: me, trick: a.name, next: defender });
-      s.role = 'match'; s.turn = defender;
-      return s;
-    }
-    if (matches(a.name, s.challenge)) {
-      const trick = s.challenge;
-      finish(s, { type: 'matched', by: me, setter: s.setter, trick, next: me });
-      s.setter = me; s.turn = me; s.role = 'set'; s.challenge = null;     // clean match: matcher sets next
-      return s;
-    }
-    const setter = s.setter, trick = s.challenge;
-    const letter = awardLetter(s, me, 'wrong');
-    finish(s, { type: 'letter', by: me, letter, reason: 'wrong', submitted: a.name, trick, next: setter });
-    s.turn = setter; s.role = 'set'; s.challenge = null;
+    const me = s.turn, names = picks.map(a => a.name), defender = other(me);
+    s.challengeTricks = names; s.challenge = N === 1 ? names[0] : joinTricks(names);
+    finish(s, { type: 'set', by: me, trick: s.challenge, tricks: names.slice(), next: defender });
+    s.role = 'match'; s.turn = defender;
     return s;
   }
+
+  // defender submits N landed tricks -> multiset match against the challenge
+  function submitMatch(s, ids) {
+    if (!canSelect(s) || s.role !== 'match') return s;
+    const N = required(s);
+    const picks = pickAttempts(s, ids === undefined ? selectedIds(s) : ids, N);
+    if (!picks) return s;
+    s = clone(s);
+    const me = s.turn, names = picks.map(a => a.name), targets = challengeList(s), trick = N === 1 ? targets[0] : joinTricks(targets);
+    if (multisetMatch(names, targets)) {
+      finish(s, { type: 'matched', by: me, setter: s.setter, trick, tricks: targets.slice(), submittedTricks: names.slice(), next: me });
+      s.setter = me; s.turn = me; s.role = 'set'; s.challenge = null; s.challengeTricks = [];     // clean match: matcher sets next
+      return s;
+    }
+    const setter = s.setter;
+    const letter = awardLetter(s, me, 'wrong');
+    finish(s, { type: 'letter', by: me, letter, reason: 'wrong', submitted: N === 1 ? names[0] : joinTricks(names), submittedTricks: names.slice(),
+      trick, tricks: targets.slice(), next: setter });
+    s.turn = setter; s.role = 'set'; s.challenge = null; s.challengeTricks = [];
+    return s;
+  }
+
+  // submit the selected landed trick(s)
+  function submit(s) { return s.role === 'set' ? submitSet(s) : submitMatch(s); }
 
   // 30 s window over
   function timeUp(s) {
     s = clone(s);
     if (s.phase !== 'recording') return s;
-    if (landed(s).length) { s.phase = 'review'; return s; }
-    return noTrick(s, true);
+    const N = required(s), n = landed(s).length;
+    if (n >= N) { s.phase = 'review'; return s; }
+    if (n === 0) return noTrick(s, true);
+    // v0.8.4: landed something, but fewer than the N tricks this difficulty needs
+    const me = s.turn;
+    if (s.role === 'set') {
+      const nxt = other(me);
+      finish(s, { type: 'failedSet', by: me, timedOut: true, landed: n, need: N, next: nxt });
+      s.setter = nxt; s.turn = nxt; s.role = 'set'; s.challenge = null; s.challengeTricks = [];
+      return s;
+    }
+    const setter = s.setter, targets = challengeList(s);
+    const letter = awardLetter(s, me, 'none');
+    finish(s, { type: 'letter', by: me, letter, reason: 'none', submitted: null, trick: N === 1 ? targets[0] : joinTricks(targets), tricks: targets.slice(),
+      next: setter, timedOut: true, landed: n, need: N });
+    s.turn = setter; s.role = 'set'; s.challenge = null; s.challengeTricks = [];
+    return s;
   }
 
   // no (usable) trick: "Pass set" / "Take a Letter" / timeout with nothing landed
   function noTrick(s, timedOut) {
     if (s.phase !== 'review' && s.phase !== 'recording') return s;
     s = clone(s);
-    const me = s.turn;
+    const me = s.turn, N = required(s);
     if (s.role === 'set') {
       const nxt = other(me);
-      finish(s, { type: 'failedSet', by: me, timedOut: !!timedOut, next: nxt });
-      s.setter = nxt; s.turn = nxt; s.role = 'set'; s.challenge = null;
+      finish(s, { type: 'failedSet', by: me, timedOut: !!timedOut, landed: landed(s).length, need: N, next: nxt });
+      s.setter = nxt; s.turn = nxt; s.role = 'set'; s.challenge = null; s.challengeTricks = [];
       return s;
     }
-    const setter = s.setter, trick = s.challenge;
+    const setter = s.setter, targets = challengeList(s);
     const letter = awardLetter(s, me, 'none');
-    finish(s, { type: 'letter', by: me, letter, reason: 'none', submitted: null, trick, next: setter, timedOut: !!timedOut });
-    s.turn = setter; s.role = 'set'; s.challenge = null;
+    finish(s, { type: 'letter', by: me, letter, reason: 'none', submitted: null, trick: N === 1 ? targets[0] : joinTricks(targets), tricks: targets.slice(),
+      next: setter, timedOut: !!timedOut });
+    s.turn = setter; s.role = 'set'; s.challenge = null; s.challengeTricks = [];
     return s;
   }
 
@@ -173,7 +264,7 @@
     s = clone(s);
     if (s.phase !== 'result' || !s.result || s.result.type !== 'failedSet') return s;
     const me = s.result.by;
-    s.setter = me; s.turn = me; s.role = 'set'; s.challenge = null; s.phase = 'ready'; s.result = null; s.attempts = [];
+    s.setter = me; s.turn = me; s.role = 'set'; s.challenge = null; s.challengeTricks = []; s.phase = 'ready'; s.result = null; s.attempts = [];
     return s;
   }
 
@@ -181,27 +272,53 @@
   function nextTurn(s) {
     s = clone(s);
     if (s.phase !== 'result') return s;
-    s.phase = 'ready'; s.result = null; s.attempts = []; s.selected = null;
+    s.phase = 'ready'; s.result = null; s.attempts = []; s.selected = null; s.selectedIds = [];
     return s;
   }
 
-  // New Match: back to the lobby, keep the names
-  function reset(s) { return create([s.players[0].name, s.players[1].name]); }
+  // New Match: back to the lobby, keep the names and the difficulty
+  function reset(s) { return create([s.players[0].name, s.players[1].name], s.difficulty); }
 
   // headline for the ready screen
   function turnLabel(s) {
-    const who = playerName(s, s.turn);
-    return s.role === 'set' ? who + ' — Set a trick' : who + ' — Match: ' + String(s.challenge || '').toUpperCase();
+    const who = playerName(s, s.turn), N = required(s);
+    if (s.role === 'set') return N === 1 ? who + ' — Set a trick' : who + ' — Set ' + N + ' tricks';
+    const list = challengeList(s);
+    return who + ' — Match: ' + joinTricks(list).toUpperCase();
+  }
+
+  function difficultyBadge(s) {
+    const d = DIFFICULTIES[s.difficulty] ? s.difficulty : 'easy', N = DIFFICULTIES[d];
+    return d.toUpperCase() + ' · ' + N + (N === 1 ? ' TRICK' : ' TRICKS');
   }
 
   function toJSON(s) { return JSON.stringify(s); }
   function fromJSON(j) {
     const o = typeof j === 'string' ? JSON.parse(j) : clone(j);
     if (!o || o.schema !== SCHEMA || !Array.isArray(o.players) || o.players.length !== 2) throw new Error('not a S.K.A.T.E. state');
+    // v0.8.4: hydrate v0.8.0-v0.8.3 saves (single-trick, no difficulty) as Easy
+    if (!DIFFICULTIES[o.difficulty]) o.difficulty = 'easy';
+    o.tricksRequired = DIFFICULTIES[o.difficulty];
+    if (!Array.isArray(o.challengeTricks)) o.challengeTricks = o.challenge ? [String(o.challenge)] : [];
+    if (!o.challengeTricks.length && o.challenge) o.challengeTricks = [String(o.challenge)];
+    if (!Array.isArray(o.selectedIds)) o.selectedIds = o.selected != null ? [o.selected] : [];
+    if (!Array.isArray(o.attempts)) o.attempts = [];
+    if (!Array.isArray(o.log)) o.log = [];
+    // v0.8.4: canonical trick names in saved matches (legacy "360 Shove-It" -> "360 Pop Shove-It")
+    const cn = x => (typeof x === 'string' ? canon(x) : x);
+    const cnl = l => Array.isArray(l) ? l.map(cn) : l;
+    o.attempts.forEach(a => { if (a) { a.name = cn(a.name); if (a.tried) a.tried = cn(a.tried); } });
+    o.challengeTricks = cnl(o.challengeTricks);
+    if (o.challenge != null) o.challenge = o.challengeTricks.length > 1 ? joinTricks(o.challengeTricks) : cn(o.challenge);
+    o.log.forEach(x => { if (!x) return; ['trick', 'submitted'].forEach(k => { if (typeof x[k] === 'string') x[k] = x[k].split(' · ').map(cn).join(' · '); });
+      ['tricks', 'submittedTricks'].forEach(k => { if (Array.isArray(x[k])) x[k] = cnl(x[k]); }); });
+    if (o.result) { const x = o.result; ['trick', 'submitted'].forEach(k => { if (typeof x[k] === 'string') x[k] = x[k].split(' · ').map(cn).join(' · '); });
+      ['tricks', 'submittedTricks'].forEach(k => { if (Array.isArray(x[k])) x[k] = cnl(x[k]); }); }
     return o;
   }
 
-  SG.skateMode = { LETTERS, SCHEMA, create, setNames, start, beginCountdown, cancelCountdown, go, addAttempt, select, submit, timeUp,
-    noTrick, retrySet, nextTurn, reset, turnLabel, playerName, lettersOf, landed, isLanded, matches, canSelect, other, toJSON, fromJSON };
+  SG.skateMode = { LETTERS, SCHEMA, DIFFICULTIES, DIFFICULTY_LABELS, create, setNames, setDifficulty, start, beginCountdown, cancelCountdown, go, addAttempt, select,
+    submit, submitSet, submitMatch, timeUp, noTrick, retrySet, nextTurn, reset, turnLabel, difficultyBadge, playerName, lettersOf, landed, isLanded, matches,
+    canSelect, other, required, challengeList, selectedIds, selectedAttempts, multisetMatch, coverTargets, joinTricks, toJSON, fromJSON };
   if (typeof module !== 'undefined') module.exports = SG.skateMode;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -15,7 +15,7 @@ function run(spec, cfg) {
 function check(label, ok, extra) { if (ok) pass++; else fail++; console.log((ok ? 'PASS ' : 'FAIL ') + label + (extra ? '  ' + extra : '')); }
 
 const TRICKS = [ // [expected name, flipN(+kick), shoveN(+backside)]
-  ['Ollie', 0, 0], ['Pop Shove-It', 0, 1], ['Frontside Pop Shove-It', 0, -1], ['360 Shove-It', 0, 2], ['540 Shove-It', 0, 3],
+  ['Ollie', 0, 0], ['Pop Shove-It', 0, 1], ['Frontside Pop Shove-It', 0, -1], ['360 Pop Shove-It', 0, 2], ['540 Pop Shove-It', 0, 3],
   ['Kickflip', 1, 0], ['Heelflip', -1, 0], ['Double Kickflip', 2, 0], ['Double Heelflip', -2, 0],
   ['Varial Kickflip', 1, 1], ['Varial Heelflip', -1, 1], ['Hardflip', 1, -1], ['Inward Heelflip', -1, -1],
   ['360 Flip', 1, 2], ['Laser Flip', -1, -2], ['540 Kickflip', 1, 3], ['720 Heelflip', -1, -4], ['180 Double Kickflip', 2, 1]

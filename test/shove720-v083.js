@@ -48,10 +48,10 @@ for (const t of fx.throws) {
   if (t.index === 17) {
     // T#17 launches immediately after T#16 (Ollie) during its 400 ms cooldown, so burst-fallback catches it cleanly
     check(lab + ' -> detected during cooldown (burst-fallback or freefall)', !!rec && (rec.detected === 'burst-fallback' || rec.detected === 'freefall'), rec ? rec.detected + ' ' + rec.result.name + ' yaw=' + Math.round(rec.measure.yawDeg) : 'NONE');
-    check(lab + ' -> classified as 720 Shove-It (clean)', !!rec && rec.result.name === '720 Shove-It' && rec.result.landing !== 'bail', rec && rec.result.name + '/' + rec.result.landing);
+    check(lab + ' -> classified as 720 Pop Shove-It (clean)', !!rec && rec.result.name === '720 Pop Shove-It' && rec.result.landing !== 'bail', rec && rec.result.name + '/' + rec.result.landing);
   } else {
     check(lab + ' -> detected as primary freefall', !!rec && rec.detected === 'freefall', rec ? rec.detected + ' ' + rec.result.name + ' yaw=' + Math.round(rec.measure.yawDeg) + ' air=' + Math.round(rec.measure.airMs || 0) + 'ms' : 'NONE');
-    check(lab + ' -> classified as 720 or 900 Shove-It (not Ollie/BAILED)', !!rec && (rec.result.name === '720 Shove-It' || rec.result.name === '900 Shove-It') && rec.result.landing !== 'bail', rec && rec.result.name + '/' + rec.result.landing);
+    check(lab + ' -> classified as 720 or 900 Pop Shove-It (not Ollie/BAILED)', !!rec && (rec.result.name === '720 Pop Shove-It' || rec.result.name === '900 Pop Shove-It') && rec.result.landing !== 'bail', rec && rec.result.name + '/' + rec.result.landing);
     check(lab + ' -> realistic airMs (550-950 ms)', !!rec && rec.measure.airMs >= 550 && rec.measure.airMs <= 950, rec && Math.round(rec.measure.airMs) + 'ms');
   }
 
@@ -63,7 +63,7 @@ for (const t of fx.throws) {
 }
 check('all 8 previously missed real 720-level shove-its recovered', recoveredMissed === 8, 'recovered=' + recoveredMissed);
 
-// ---------- 2. Synthetic 360 / 540 / 720 Shove-Its (backside & frontside) with realistic centrifugal accel ----------
+// ---------- 2. Synthetic 360 / 540 / 720 Pop Shove-Its (backside & frontside) with realistic centrifugal accel ----------
 const G = 9.80665;
 const R_OFFSET = 0.047; // 4.7 cm off-centre accelerometer (measured from Dillon's iPhone)
 
@@ -97,12 +97,12 @@ function synthFlatShove({ yawTargetDeg, airMs, launchG = 2.8, catchG = 10, azAir
 }
 
 const synthCases = [
-  { name: '360 Shove-It',           yaw: -360, airMs: 420 },
-  { name: 'Frontside 360 Shove-It', yaw: +360, airMs: 420 },
-  { name: '540 Shove-It',           yaw: -540, airMs: 560 },
-  { name: 'Frontside 540 Shove-It', yaw: +540, airMs: 560 },
-  { name: '720 Shove-It',           yaw: -720, airMs: 680 },
-  { name: 'Frontside 720 Shove-It', yaw: +720, airMs: 680 },
+  { name: '360 Pop Shove-It',           yaw: -360, airMs: 420 },
+  { name: 'Frontside 360 Pop Shove-It', yaw: +360, airMs: 420 },
+  { name: '540 Pop Shove-It',           yaw: -540, airMs: 560 },
+  { name: 'Frontside 540 Pop Shove-It', yaw: +540, airMs: 560 },
+  { name: '720 Pop Shove-It',           yaw: -720, airMs: 680 },
+  { name: 'Frontside 720 Pop Shove-It', yaw: +720, airMs: 680 },
 ];
 
 for (const sc of synthCases) {
@@ -114,7 +114,7 @@ for (const sc of synthCases) {
     rec ? rec.detected + ' ' + rec.result.name + ' yaw=' + Math.round(rec.measure.yawDeg) + ' minAG=' + rec.measure.minAG.toFixed(2) + 'g' : 'NONE');
 }
 
-// ---------- 3. Synthetic rapid-fire 720 Shove-It during cooldown (burst-fallback rule d) ----------
+// ---------- 3. Synthetic rapid-fire 720 Pop Shove-It during cooldown (burst-fallback rule d) ----------
 {
   const first = synthFlatShove({ yawTargetDeg: -360, airMs: 360, startT: 1000 });
   // Trim first's post-catch settle to ~300 ms so the engine is in 'cooldown' (postMs=250, cooldownMs=400) when throw 2 launches
@@ -127,7 +127,7 @@ for (const sc of synthCases) {
   const offset = second[0][0] - tNext;
   const secondShifted = second.map(r => [r[0] - offset, ...r.slice(1)]);
   const res = replayMotion(trimmed.concat(secondShifted));
-  check('rapid-fire 720 during cooldown -> both throws detected (rule d)', res.throws.length === 2 && res.throws[1].result.name === '720 Shove-It', 'throws=' + res.throws.map(t => t.detected + ':' + t.result.name).join(', '));
+  check('rapid-fire 720 during cooldown -> both throws detected (rule d)', res.throws.length === 2 && res.throws[1].result.name === '720 Pop Shove-It', 'throws=' + res.throws.map(t => t.detected + ':' + t.result.name).join(', '));
 }
 
 // ---------- 4. False-positive rejection ----------

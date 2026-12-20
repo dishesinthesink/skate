@@ -15,7 +15,7 @@ const re = T.map(t => SG.classify(t.measure, cfg));
 const rec = (t, r) => ({ intended: t.intended, detected: t.detected, measure: t.measure, result: r });
 
 check('40 summaries, intended = Pop Shove-It for all', T.length === 40 && T.every(t => t.intended === 'Pop Shove-It'));
-check('current classifier reproduces the name the phone showed for all 40', T.every((t, i) => re[i].name === t.result.name), T.map((t, i) => re[i].name === t.result.name ? '' : i + ':' + re[i].name + '!=' + t.result.name).join(' '));
+check('current classifier reproduces the name the phone showed for all 40 (v0.8.4 canonical names: legacy "360 Shove-It" = "360 Pop Shove-It")', T.every((t, i) => re[i].name === SG.canonicalTrickName(t.result.name)), T.map((t, i) => re[i].name === t.result.name ? '' : i + ':' + re[i].name + '!=' + t.result.name).join(' '));
 
 // ---- direction: his backside pop shove-it is NEGATIVE yaw (gamma/Z), yawBacksideSign -1 ----
 const matches = T.filter((t, i) => SG.matchOf(rec(t, re[i])) === 'MATCH');
@@ -39,7 +39,7 @@ check('#13 and #39: tossed with no spin (|yaw| < 20 deg, peak gamma < 130) -> Ol
 // 32: a real kickflip (beta +340 deg, yaw ~0)
 check('#32 is a genuine kickflip: long-axis roll +343, yaw 0, peak beta 927 -> Kickflip', rr(32).name === 'Kickflip' && at(32).measure.naive.beta > 300 && Math.abs(at(32).measure.yawDeg) < 5);
 // 36: over-rotated 329 deg of yaw
-check('#36 yaw -329 deg (naive gamma -289) = a 360 shove-it, not a 180', rr(36).name === '360 Shove-It' && at(36).measure.yawDeg < -300 && at(36).measure.naive.gamma < -250);
+check('#36 yaw -329 deg (naive gamma -289) = a 360 shove-it, not a 180', rr(36).name === '360 Pop Shove-It' && at(36).measure.yawDeg < -300 && at(36).measure.naive.gamma < -250);
 // 38: under-rotated 98.1 deg: 0.9 deg short of the 99 deg (0.55 x 180) shove threshold
 check('#38 yaw -98.1 deg: just below the 99 deg shove threshold -> Ollie + under-rotated note',
   rr(38).name === 'Ollie' && Math.abs(at(38).measure.yawDeg) > 95 && Math.abs(at(38).measure.yawDeg) < 99 && /under-rotated/.test(rr(38).note || ''), rr(38).note);

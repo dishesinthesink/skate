@@ -21,8 +21,8 @@
     { id: 'kickflip',      display: 'Kickflip',         name: 'Kickflip',               flip: 1,  shove: 0,  group: 'Flips',   blurb: 'One full roll about the long axis, kickflip direction.' },
     { id: 'heelflip',      display: 'Heelflip',         name: 'Heelflip',               flip: -1, shove: 0,  group: 'Flips',   blurb: 'One full roll about the long axis the other way.' },
     { id: 'pop-shove-it',  display: 'Pop Shove-It',     name: 'Pop Shove-It',           flip: 0,  shove: 1,  group: 'Shove-its', blurb: 'Backside 180: spin flat like a record, no flip.' },
-    { id: 'fs-shove-it',   display: 'FS Shove-It',      name: 'Frontside Pop Shove-It', flip: 0,  shove: -1, group: 'Shove-its', blurb: 'Frontside 180: the same flat spin in the other direction.' },
-    { id: '360-shove-it',  display: '360 Shove-It',     name: '360 Shove-It',           flip: 0,  shove: 2,  group: 'Shove-its', blurb: 'Two backside half-turns in one toss, flat.' },
+    { id: 'fs-shove-it',   display: 'Frontside Pop Shove-It', name: 'Frontside Pop Shove-It', flip: 0,  shove: -1, group: 'Shove-its', blurb: 'Frontside 180: the same flat spin in the other direction.' },
+    { id: '360-shove-it',  display: '360 Pop Shove-It', name: '360 Pop Shove-It',           flip: 0,  shove: 2,  group: 'Shove-its', blurb: 'Two backside half-turns in one toss, flat.' },
     { id: 'double-kickflip', display: 'Double Kickflip', name: 'Double Kickflip',       flip: 2,  shove: 0,  group: 'Flips',   blurb: 'Two full kickflip rolls: needs a higher, harder flick.' },
     { id: 'double-heelflip', display: 'Double Heelflip', name: 'Double Heelflip',       flip: -2, shove: 0,  group: 'Flips',   blurb: 'Two full heelflip rolls.' },
     { id: 'varial-kickflip', display: 'Varial Kickflip', name: 'Varial Kickflip',       flip: 1,  shove: 1,  group: 'Combos',  blurb: 'Kickflip roll plus a backside 180 spin.' },
@@ -30,11 +30,11 @@
     { id: 'hardflip',      display: 'Hardflip',         name: 'Hardflip',               flip: 1,  shove: -1, group: 'Combos',  blurb: 'Kickflip roll plus a frontside 180 spin.' },
     { id: 'inward-heelflip', display: 'Inward Heelflip', name: 'Inward Heelflip',       flip: -1, shove: -1, group: 'Combos',  blurb: 'Heelflip roll plus a frontside 180 spin.' },
     { id: 'laser-flip',    display: 'Laser Flip',       name: 'Laser Flip',             flip: -1, shove: -2, group: 'Combos',  blurb: 'Inward-heel style: heelflip roll plus a frontside 360 spin.' },
-    { id: '360-flip',      display: '360 Flip (Tre)',   name: '360 Flip',               flip: 1,  shove: 2,  group: 'Combos',  blurb: 'The tre: kickflip roll plus a backside 360 spin.' },
-    { id: '540-shove-it',  display: '540 Spin',         name: '540 Shove-It',           flip: 0,  shove: 3,  group: 'Spins',   blurb: 'Three backside half-turns, flat. Needs a big flick.' },
-    { id: '720-shove-it',  display: '720 Spin',         name: '720 Shove-It',           flip: 0,  shove: 4,  group: 'Spins',   blurb: 'Two full backside turns, flat. Expert level.' }
+    { id: '360-flip',      display: '360 Flip',               name: '360 Flip',               flip: 1,  shove: 2,  group: 'Combos',  blurb: 'The tre: kickflip roll plus a backside 360 spin.' },
+    { id: '540-shove-it',  display: '540 Pop Shove-It',         name: '540 Pop Shove-It',           flip: 0,  shove: 3,  group: 'Spins',   blurb: 'Three backside half-turns, flat. Needs a big flick.' },
+    { id: '720-shove-it',  display: '720 Pop Shove-It',         name: '720 Pop Shove-It',           flip: 0,  shove: 4,  group: 'Spins',   blurb: 'Two full backside turns, flat. Expert level.' }
   ];
-  // spin entries the brief calls "180 / 360 / 540 / 720": 180 = Pop Shove-It, 360 = 360 Shove-It, 540 and 720 above
+  // spin entries the brief calls "180 / 360 / 540 / 720": 180 = Pop Shove-It, 360 = 360 Pop Shove-It, 540 and 720 above
   const SPIN_LABELS = { 'pop-shove-it': '180 spin', '360-shove-it': '360 spin', '540-shove-it': '540 spin', '720-shove-it': '720 spin' };
 
   // Coaching air time (ms) per trick: base + extra per flip / per shove. Guide-owned numbers (not detector thresholds): the test suite
