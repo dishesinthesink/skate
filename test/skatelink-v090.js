@@ -329,10 +329,13 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const other = LK.encodePayload({ v: 1, id: 'zzz999', t: 1, d: 'e', p: ['Sam', 'Jo'], l: [0, 0], s: 0, a: 1, r: 'match', c: [5], last: { w: 0, a: 'set', k: [5] } });
     await p1.goto(url + '?skate=' + other);
     t = await p1.text();
-    check('UI: a different match link asks before replacing the current match', (await p1.has('#skPrompt')) && /Sam vs Jo/.test(t) && (await p1.st()).linkId === matchId, t.replace(/\n/g, ' | '));
-    await p1.tap('[data-act="loadlink"]'); await sleep(200);
-    s = await p1.st();
-    check('UI: LOAD THE LINK switches to the other match', s.linkId === 'zzz999' && s.players[0].name === 'Sam' && s.challenge === 'Kickflip', JSON.stringify({ id: s.linkId, c: s.challenge }));
+    // v0.9.1 multi-game: a different match link no longer asks to replace - it opens the other match and keeps the current one in GAMES
+    const before = await p1.J('SGSkateUI.games.list().map(m => m.id)');
+    check('UI: v0.9.1 a different match link opens straight into the other match without asking (multi-game)', !(await p1.has('#skPrompt')) && (await p1.st()).linkId === 'zzz999' && (await p1.st()).players[0].name === 'Sam', t.replace(/\n/g, ' | '));
+    const ids = await p1.J('SGSkateUI.games.list().map(m => m.id)');
+    check('UI: v0.9.1 both matches are kept side by side in GAMES', ids.includes(matchId) && ids.includes('zzz999') && ids.length === 2, JSON.stringify({ before, ids }));
+    const kept = await p1.J('SGSkateUI.games.list().find(m => m.id === ' + JSON.stringify(matchId) + ').state');
+    check('UI: v0.9.1 the previous match kept its own turn (turn #1 loaded earlier)', kept.linkT === 1 && kept.turn === 1, JSON.stringify({ t: kept.linkT, turn: kept.turn }));
 
     // hash form
     const p3 = await phone(true);

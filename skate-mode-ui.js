@@ -6,7 +6,7 @@
  * in free skate. */
 (function () {
   'use strict';
-  const SG = window.SG, M = SG.skateMode, LK = SG.skateLink, App = window.SGApp, $ = id => document.getElementById(id);
+  const SG = window.SG, M = SG.skateMode, LK = SG.skateLink, MS = SG.skateStore, App = window.SGApp, $ = id => document.getElementById(id);
   if (!M || !$('skateMode')) return;
 
   const TIMING = { countMs: 1000, windowMs: 30000, goFlashMs: 900, tickMs: 100 };
@@ -34,20 +34,59 @@
     releaseText('skate-unmount');
   }
 
-  // ---------- persistence (a match survives closing the overlay / an accidental reload) ----------
-  function save() { try { localStorage.setItem(KEY, JSON.stringify({ state: S, resume: resumePhase, lobbyPlay, notice, incoming })); } catch (e) { /* ignore */ } }
+  // ---------- persistence ----------
+  // v0.9.1: multi-game store (src/skate-store.js): every started match is kept under its own id, so several S.K.A.T.E. games
+  // can be in progress at once. The open match / lobby draft is mirrored to the legacy v0.8/v0.9 key as well.
+  let store = MS ? MS.load(localStorage).store : null;
+  let view = 'match';               // 'match' (the open match or lobby) | 'games' (the GAMES list)
+  let curId = null;                 // store id of the match currently loaded in S (null while in a lobby draft)
+  let removeAsk = null;             // id of the games-list card showing the inline REMOVE? YES / NO confirm
+  const midTurn = s => s.phase === 'countdown' || s.phase === 'recording' || s.phase === 'review';
+  function settle(s) { if (midTurn(s)) { s.phase = 'ready'; s.attempts = []; s.selected = null; s.selectedIds = []; } return s; }
+  function snapshot() { return { state: M.fromJSON(M.toJSON(S)), resume: resumePhase, lobbyPlay, notice, incoming }; }
+  function persistStore() {
+    if (!MS || !store) return;
+    try {
+      if (view !== 'games') {
+        if (MS.isStarted(S)) { curId = MS.put(store, snapshot()); store.activeId = curId; store.view = 'match'; }
+        else { store.draft = Object.assign({ id: 'draft' }, snapshot()); store.view = 'lobby'; }
+      } else store.view = 'games';
+      MS.save(localStorage, store);
+    } catch (e) { /* ignore */ }
+  }
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify({ state: S, resume: resumePhase, lobbyPlay, notice, incoming })); } catch (e) { /* ignore */ }
+    persistStore();
+  }
+  // load a stored record into S (+ its notice / incoming flags)
+  function loadRecord(rec) {
+    S = settle(M.fromJSON(rec.state));
+    resumePhase = null;
+    if (rec.lobbyPlay === 'local' || rec.lobbyPlay === 'link') lobbyPlay = rec.lobbyPlay;
+    notice = rec.notice && typeof rec.notice.text === 'string' ? rec.notice : null;
+    incoming = !!rec.incoming;
+    copyMsg = '';
+  }
   function load() {
     try {
+      if (MS && store) {
+        MS.save(localStorage, store);     // write back a migrated legacy save
+        const act = store.activeId && store.matches[store.activeId];
+        if (store.view === 'lobby' && store.draft) { loadRecord(store.draft); if (S.phase !== 'lobby') S = M.create(); curId = null; view = 'match'; return; }
+        if (act) { loadRecord(act); curId = act.id; view = store.view === 'games' ? 'games' : 'match'; return; }
+        if (store.draft) { loadRecord(store.draft); if (S.phase !== 'lobby') S = M.create(); curId = null; }
+        if (store.view === 'games' && MS.count(store)) view = 'games';
+        return;
+      }
       const o = JSON.parse(localStorage.getItem(KEY));
       if (!o || !o.state) return;
-      const s = M.fromJSON(o.state);
-      if (s.phase === 'countdown' || s.phase === 'recording' || s.phase === 'review') { s.phase = 'ready'; s.attempts = []; s.selected = null; s.selectedIds = []; }
-      S = s;
+      S = settle(M.fromJSON(o.state));
       if (o.lobbyPlay === 'local' || o.lobbyPlay === 'link') lobbyPlay = o.lobbyPlay;
       if (o.notice && typeof o.notice.text === 'string') notice = o.notice;
       incoming = !!o.incoming;
     } catch (e) { /* ignore */ }
   }
+  const gamesCount = () => (MS && store ? MS.count(store) : 0);
 
 
   // ======================= v0.9.0: shareable turn links (SEND LINK · 2 PHONES) =======================
@@ -214,6 +253,13 @@
 
   const matchInProgress = () => S.started && S.phase !== 'lobby';
 
+  // a stored record that belongs to this link id (the open match counts too)
+  function recordForLink(id) {
+    if (MS && store && store.matches[id]) return store.matches[id];
+    if (matchInProgress() && isLink() && S.linkId === id) return Object.assign({ id }, snapshot());
+    return null;
+  }
+
   function receiveToken(token) {
     const d = LK.decode(token);
     if (!d.ok) {
@@ -223,33 +269,51 @@
       return;
     }
     const link = d.link;
-    if (matchInProgress() && isLink() && S.linkId === link.id) {
-      if (link.t < (S.linkT | 0)) {
-        prompt = { kind: 'stale', link, text: 'This link is from an earlier turn (#' + link.t + ') — your phone already has turn #' + (S.linkT | 0) + ' of this match.' };
+    view = 'match'; removeAsk = null;
+    const rec = recordForLink(link.id);
+    if (rec) {
+      const rs = rec.state, rt = rs.linkT | 0;
+      const isOpen = matchInProgress() && isLink() && S.linkId === link.id;
+      if (link.t < rt) {
+        // older turn of a match this phone already has (even if another friend's match is open right now)
+        prompt = { kind: 'stale', link, text: 'This link is from an earlier turn (#' + link.t + ') — your phone already has turn #' + rt + ' of this match.' };
         return;
       }
-      if (link.t === (S.linkT | 0) && (S.phase !== 'ready' || !incoming)) {
-        // same turn we already have, and we have played / are playing it: don't wipe progress
-        if (S.phase !== 'ready') { prompt = { kind: 'stale', link, text: 'This link is for turn #' + link.t + ', which is already on this phone.' }; return; }
+      if (link.t === rt && rs.phase !== 'ready') {
+        // same turn we already have, and it has been played / is being played: don't wipe progress
+        prompt = { kind: 'stale', link, text: 'This link is for turn #' + link.t + ', which is already on this phone.' };
+        return;
+      }
+      if (link.t === rt && !isOpen) {
+        // same turn of a stored match: just open that match as it is (keeps any progress)
+        openStored(rec.id); return;
       }
       applyLink(link); return;
     }
-    if (matchInProgress()) {
-      const what = S.phase === 'over' ? 'a finished' : 'a';
-      prompt = { kind: 'other', link, text: 'You have ' + what + ' S.K.A.T.E. match on this phone (' + pname(0) + ' vs ' + pname(1) + '). Open the match from ' + link.players[0] + ' vs ' + link.players[1] + ' instead?' };
-      return;
-    }
+    // v0.9.1: a link for a different match never overwrites another game - the open match stays saved in GAMES
     applyLink(link);
+  }
+
+  function openStored(id) {
+    const rec = store && store.matches[id];
+    if (!rec) return;
+    stopTimers();
+    loadRecord(rec);
+    curId = id; store.activeId = id; view = 'match';
+    prompt = null; removeAsk = null;
+    save(); render();
   }
 
   function applyLink(link) {
     stopTimers();
+    if (MS && MS.isStarted(S) && !(isLink() && S.linkId === link.id)) save();   // v0.9.1: keep the open match in GAMES
     S = LK.stateFromLink(link, M);
     S.myIndex = link.active;
     notice = { text: incomingText(link), cls: incomingCls(link) };
     incoming = true;
     lobbyPlay = 'link';
     copyMsg = '';
+    curId = link.id; view = 'match';
     save();
     render();
   }
@@ -260,9 +324,8 @@
     try { found = LK.tokenFromUrl(location.href); } catch (e) { found = null; }
     if (!found) return false;
     cleanLinkUrl();
-    receiveToken(found.token);
+    if (!midTurn(S)) receiveToken(found.token);   // never interrupt a live turn (and never switch games mid-turn)
     save();
-    if (prompt && (S.phase === 'countdown' || S.phase === 'recording' || S.phase === 'review')) prompt = null;   // never interrupt a live turn
     openMode();
     render();
     return true;
@@ -295,6 +358,7 @@
     if (App && App.setThrowSink) App.setThrowSink(sink);
     if (resumePhase) resumePhase = null;
     if (S.phase === 'countdown') S.phase = 'ready';
+    if (view === 'games') { view = 'match'; removeAsk = null; }   // v0.9.1: the S.K.A.T.E. pill resumes the open match / lobby
     editingNames = false;
     render();
   }
@@ -423,8 +487,9 @@
       case 'play': if (S.phase === 'lobby' && (arg === 'link' || arg === 'local')) lobbyPlay = arg; break;
       case 'start': readNames(); unmountNameInputs(); editingNames = false; releaseText('skate-start'); S = M.start(S);
         notice = null; incoming = false; prompt = null;
-        if (lobbyPlay === 'link' && LK) { S.mode = 'link'; S.linkId = LK.newId(); S.linkT = 0; S.myIndex = 0; }
-        else { S.mode = 'local'; delete S.linkId; delete S.linkT; delete S.myIndex; }
+        if (lobbyPlay === 'link' && LK) { S.mode = 'link'; S.linkId = LK.newId(); S.linkT = 0; S.myIndex = 0; S.gid = S.linkId; }
+        else { S.mode = 'local'; delete S.linkId; delete S.linkT; delete S.myIndex; S.gid = MS ? MS.newId() : undefined; }
+        curId = null; view = 'match';
         break;
       case 'ready': getReady(); return;
       case 'cancel': cancelCountdown(); return;
@@ -432,7 +497,15 @@
       case 'none': S = M.noTrick(S, S.phase === 'review'); stopTimers(); afterTurn(); break;
       case 'retry': S = M.retrySet(S); break;
       case 'next': S = M.nextTurn(S); notice = null; incoming = false; break;
-      case 'new': stopTimers(); unmountNameInputs(); editingNames = false; S = M.reset(S); notice = null; incoming = false; prompt = null; copyMsg = ''; break;
+      case 'new': stopTimers(); unmountNameInputs(); editingNames = false; save();   // v0.9.1: the old match stays in GAMES
+        S = M.reset(S); notice = null; incoming = false; prompt = null; copyMsg = ''; curId = null; view = 'match'; removeAsk = null; break;
+      case 'games': openGames(); return;
+      case 'backgames': leaveGames(); return;
+      case 'open': if (arg && store && store.matches[arg]) { if (midTurn(S)) stopTimers(); if (MS.isStarted(S)) save(); openStored(arg); } return;
+      case 'rmask': removeAsk = arg || null; break;
+      case 'rmno': removeAsk = null; break;
+      case 'rmyes': if (arg && store) { MS.remove(store, arg); if (curId === arg) { curId = null; S = M.reset(S); notice = null; incoming = false; } } removeAsk = null;
+        if (!gamesCount()) { view = 'match'; } break;
       case 'share': shareTurn(); return;
       case 'copy': copyTurn(); return;
       case 'loadlink': if (prompt && prompt.link) applyLink(prompt.link); prompt = null; break;
@@ -542,7 +615,87 @@
       '<p class="skdiffdesc" id="skDiffDesc">' + desc[cur] + ' 30 seconds per turn.</p>';
   }
 
+  // ======================= v0.9.1: GAMES list =======================
+  const POSS = n => up(n) + (/s$/i.test(n) ? "'" : "'S");
+  function handoffFor(s) {
+    if (s.mode !== 'link') return false;
+    if (s.phase === 'over') return true;
+    if (s.phase !== 'result' || !s.result) return false;
+    return s.result.next !== s.result.by;
+  }
+  function statusOf(rec) {
+    const s = rec.state;
+    if (s.phase === 'over' || s.winner != null) {
+      const w = s.players[s.winner] ? s.players[s.winner].name : '?';
+      return { text: 'FINISHED · ' + up(w) + ' WON', cls: 'done' };
+    }
+    if (handoffFor(s)) return { text: 'READY TO SHARE', cls: 'share' };
+    let who = s.turn, role = s.role;
+    if (s.phase === 'result' && s.result && s.result.next != null) { who = s.result.next; role = 'set'; }
+    return { text: POSS(s.players[who].name) + ' TURN · ' + (role === 'match' ? 'MATCH' : 'SET'), cls: 'turn' };
+  }
+  function turnLabelOf(rec) {
+    const s = rec.state;
+    return 'Turn ' + (s.mode === 'link' ? (s.linkT | 0) : (s.turnNo | 0));
+  }
+  function ago(ts) {
+    if (!ts) return '';
+    const m = Math.round(Math.max(0, Date.now() - (+ts || 0)) / 60000);
+    if (m < 1) return 'just now';
+    if (m < 60) return m + ' min ago';
+    const h = Math.round(m / 60);
+    if (h < 24) return h + ' h ago';
+    const dd = Math.round(h / 24);
+    return dd === 1 ? 'yesterday' : dd + ' days ago';
+  }
+  function lastLine(rec) {
+    const s = rec.state, log = Array.isArray(s.log) ? s.log : [];
+    const x = log[log.length - 1];
+    if (!x) return '';
+    const who = s.players[x.by] ? s.players[x.by].name : '';
+    const tricks = (Array.isArray(x.tricks) && x.tricks.length ? x.tricks : (x.trick ? String(x.trick).split(' · ') : [])).join(', ');
+    if (x.type === 'set') return who + ' set ' + tricks;
+    if (x.type === 'matched') return who + ' matched ' + tricks;
+    if (x.type === 'failedSet') return who + ' missed the set';
+    if (x.type === 'letter') return who + ' got ' + (x.letter || 'a letter');
+    return '';
+  }
+  function cardPips(s, i) {
+    const n = s.players[i].letters;
+    return '<span class="skpips">' + M.LETTERS.map((L, k) => '<b class="' + (k < n ? 'on' : '') + '">' + L + '</b>').join('<i>·</i>') + '</span>';
+  }
+  function gameCard(rec) {
+    const s = rec.state, id = esc(rec.id);
+    const st = statusOf(rec);
+    const diff = (s.difficulty || 'easy').toUpperCase() + ' · ' + M.required(s);
+    const mode = s.mode === 'link' ? '2 PHONES' : '1 PHONE';
+    const cur = rec.id === curId && MS.isStarted(S);
+    const meta = [turnLabelOf(rec), lastLine(rec), ago(rec.updatedAt)].filter(Boolean).map(esc).join(' · ');
+    const ask = removeAsk === rec.id;
+    return '<div class="skgame' + (cur ? ' current' : '') + (st.cls === 'done' ? ' finished' : '') + '" data-game="' + id + '">' +
+      '<button type="button" class="skgopen" data-act="open" data-id="' + id + '" aria-label="Open match ' + esc(s.players[0].name) + ' vs ' + esc(s.players[1].name) + '">' +
+      '<span class="skgrow skgplayers">' + [0, 1].map(i => '<span class="skgp p' + i + '"><b class="skgnm">' + esc(s.players[i].name) + '</b>' + cardPips(s, i) + '</span>').join('<span class="skgvs">VS</span>') + '</span>' +
+      '<span class="skgrow skgtags"><span class="skgtag diff">' + esc(diff) + '</span><span class="skgtag mode">' + mode + '</span>' + (cur ? '<span class="skgtag cur">OPEN NOW</span>' : '') + '</span>' +
+      '<span class="skgstatus ' + st.cls + '">' + esc(st.text) + '</span>' +
+      '<span class="skgmeta">' + meta + '</span>' +
+      '</button>' +
+      (ask
+        ? '<span class="skgrm ask"><span>REMOVE?</span><button type="button" class="yes" data-act="rmyes" data-id="' + id + '">YES</button><button type="button" class="no" data-act="rmno" data-id="' + id + '">NO</button></span>'
+        : '<button type="button" class="skgrm" data-act="rmask" data-id="' + id + '" aria-label="Remove match ' + esc(s.players[0].name) + ' vs ' + esc(s.players[1].name) + '">✕</button>') +
+      '</div>';
+  }
+  function gamesBody() {
+    const list = MS ? MS.list(store) : [];
+    const lobbyNow = S.phase === 'lobby' && !curId;
+    return '<div class="skgames" id="skGames"><div class="skgtitle"><b>YOUR GAMES</b><small>' + list.length + (list.length === 1 ? ' saved match' : ' saved matches') + '</small></div>' +
+      btn('new', '+ NEW GAME', 'primary big sknewgame') +
+      (list.length ? '<div class="skglist">' + list.map(gameCard).join('') + '</div>' : '<div class="skempty">No saved games yet — tap + NEW GAME to start one.</div>') +
+      btn('backgames', lobbyNow ? 'BACK TO LOBBY' : 'BACK TO MATCH', 'ghost') +
+      '</div>';
+  }
+
   function body() {
+    if (view === 'games' && MS) return promptCard() + gamesBody();
     const me = S.players[S.turn].name, them = S.players[M.other(S.turn)].name;
     switch (S.phase) {
       case 'lobby':
@@ -556,7 +709,8 @@
             : '<div class="sknames">' + [0, 1].map(i => '<div class="sknamechip"><small>PLAYER ' + (i + 1) + (i === 0 ? ' · SETS FIRST' : '') + '</small><b>' + esc(S.players[i].name) + '</b></div>').join('<span class="skvs">VS</span>') + '</div>' +
               btn('editnames', 'EDIT NAMES', 'ghost')) +
           difficultyPicker() +
-          btn('start', 'START MATCH', 'primary big') + '</div>';
+          btn('start', 'START MATCH', 'primary big') +
+          (gamesCount() ? btn('games', 'MY GAMES (' + gamesCount() + ')', 'ghost skmygames') : '') + '</div>';
       case 'ready': {
         const match = S.role === 'match';
         return promptCard() + noticeBanner() + '<div class="skcard skready' + (match ? ' ismatch' : '') + '">' +
@@ -667,14 +821,15 @@
   function render() {
     if (!open) return;
     const root = $('skateMode');
-    root.dataset.phase = S.phase;
-    $('skBoard').innerHTML = scoreboard();
+    root.dataset.phase = view === 'games' ? 'games' : S.phase;
+    $('skBoard').innerHTML = view === 'games' ? '' : scoreboard();
+    $('skBoard').hidden = view === 'games';
     const bodyEl = $('skBody');
     if (!(S.phase === 'lobby' && editingNames)) unmountNameInputs();    // v0.8.1: name inputs never survive outside the lobby edit view
     const keepScroll = bodyEl.scrollTop;
     bodyEl.innerHTML = body();
     bodyEl.scrollTop = keepScroll;
-    bodyEl.querySelectorAll('[data-act]').forEach(b => b.addEventListener('click', () => act(b.dataset.act, b.dataset.diff)));
+    bodyEl.querySelectorAll('[data-act]').forEach(b => b.addEventListener('click', () => act(b.dataset.act, b.dataset.id || b.dataset.diff)));
     bodyEl.querySelectorAll('.skbanner').forEach(b => deliberate(b, () => pickBanner(+b.dataset.id)));
     ['skName0', 'skName1'].forEach((id, i) => {
       const el = $(id); if (!el) return;
@@ -688,15 +843,27 @@
       });
     });
     if (S.phase === 'recording') paintTimer(remaining());
-    $('skNew').hidden = S.phase === 'lobby';
+    const nb = $('skNew'), n = gamesCount();
+    if (view === 'games') { nb.hidden = false; nb.textContent = 'Close'; nb.setAttribute('aria-label', 'Close games list'); }
+    else if (S.phase === 'lobby') { nb.hidden = n === 0; nb.textContent = 'My Games (' + n + ')'; nb.setAttribute('aria-label', 'My S.K.A.T.E. games'); }
+    else { nb.hidden = false; nb.textContent = 'Games (' + n + ')'; nb.setAttribute('aria-label', 'S.K.A.T.E. games'); }
   }
 
   $('skBack').addEventListener('click', () => closeMode());
-  $('skNew').addEventListener('click', () => { if (S.phase === 'lobby' || window.confirm('Start a new S.K.A.T.E. match? The current match will be cleared.')) act('new'); });
+  // v0.9.1: the top-right button opens the GAMES list (NEW MATCH lives on as + NEW GAME there and PLAY AGAIN on the victory screen)
+  $('skNew').addEventListener('click', () => { if (view === 'games') leaveGames(); else openGames(); });
+  function openGames() { if (midTurn(S)) return; stopTimers(); save(); view = 'games'; removeAsk = null; prompt = null; persistStore(); render(); $('skBody').scrollTop = 0; }
+  function leaveGames() {
+    view = 'match'; removeAsk = null;
+    if (curId && store && !store.matches[curId]) curId = null;
+    if (!curId && S.phase !== 'lobby' && store && store.activeId && store.matches[store.activeId]) openStored(store.activeId);
+    save(); render();
+  }
 
   load();
   checkIncomingLink();
   window.SGSkateUI = { open: openMode, close: closeMode, isOpen: () => open, state: () => M.fromJSON(M.toJSON(S)), setState: s => { S = M.fromJSON(s); save(); render(); },
     timing: TIMING, remaining, phase: () => S.phase, act, pickBanner,
+    games: { list: () => MS ? MS.list(store) : [], count: gamesCount, view: () => view, activeId: () => store && store.activeId, curId: () => curId, store: () => JSON.parse(JSON.stringify(store)) },
     link: { shareUrl: () => shareUrl(), shareText: () => shareText(), handoff: () => handoffNeeded(), prompt: () => prompt, notice: () => notice, lobbyPlay: () => lobbyPlay, receive: t => { receiveToken(t); render(); } } };
 })();

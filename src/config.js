@@ -139,7 +139,7 @@
     return hit || n;
   };
 
-  SG.VERSION = '0.9.0';
+  SG.VERSION = '0.9.1';
   SG.CAL_KEY = 'skatephone.cal.v2';   // v2: axis mapping fixed; v1 learned values are discarded
 
   const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));

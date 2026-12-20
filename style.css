@@ -482,3 +482,39 @@ html,body{overflow-x:hidden;max-width:100%;width:100%}
 .skprompt{margin:0 0 12px;padding:12px 14px;border-radius:16px;background:rgba(255,210,74,.14);box-shadow:inset 0 0 0 2px rgba(255,210,74,.6);text-align:center}
 .skprompt.bad{background:rgba(190,60,40,.3);box-shadow:inset 0 0 0 2px rgba(255,120,100,.6)}
 .skprompt p{margin:0 0 4px;font-weight:800;font-size:15px;line-height:1.35}
+
+/* ---------- v0.9.1: S.K.A.T.E. multi-game list (GAMES) ---------- */
+.skhead button.sknew{font-size:12px;padding-left:10px;padding-right:10px}
+.skgames{display:flex;flex-direction:column;gap:10px}
+.skgtitle{display:flex;align-items:baseline;justify-content:space-between;padding:2px 4px}
+.skgtitle b{font-weight:900;font-size:22px;letter-spacing:.1em;color:#ffb27a;font-family:"Arial Black","Helvetica Neue",Impact,sans-serif}
+.skgtitle small{font-size:12px;font-weight:800;opacity:.7;text-transform:uppercase;letter-spacing:.06em}
+.skbtn.sknewgame{margin-top:0}
+.skglist{display:flex;flex-direction:column;gap:10px}
+.skgame{position:relative;background:rgba(255,255,255,.07);border-radius:16px;box-shadow:0 4px 0 rgba(0,0,0,.5),inset 0 0 0 1px rgba(255,255,255,.09)}
+.skgame.current{box-shadow:0 4px 0 rgba(0,0,0,.5),inset 0 0 0 2px #ff7a1a;background:rgba(255,122,26,.12)}
+.skgame.finished{opacity:.78}
+.skgopen{display:flex;flex-direction:column;align-items:stretch;gap:7px;width:100%;text-align:left;border:0;background:transparent;color:#fff;padding:12px 52px 12px 12px;border-radius:16px;font:inherit}
+.skgopen:active{transform:translateY(1px)}
+.skgrow{display:flex;align-items:center;gap:8px;min-width:0}
+.skgplayers{justify-content:space-between}
+.skgp{display:flex;flex-direction:column;gap:1px;min-width:0;flex:1}
+.skgp.p1{align-items:flex-end;text-align:right}
+.skgnm{font-weight:900;font-size:16px;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.skgp .skpips{font-size:14px;margin-top:0}
+.skgvs{font-weight:900;font-size:11px;opacity:.5;flex:none}
+.skgtags{flex-wrap:wrap;gap:6px}
+.skgtag{font-size:10px;font-weight:900;letter-spacing:.08em;padding:3px 8px;border-radius:999px;background:rgba(255,255,255,.12)}
+.skgtag.diff{background:#f6efdc;color:#1a1208}
+.skgtag.mode{color:#7fe3ff;box-shadow:inset 0 0 0 1px rgba(127,227,255,.45)}
+.skgtag.cur{background:#ff7a1a;color:#1a1208}
+.skgstatus{align-self:flex-start;font-weight:900;font-size:13px;letter-spacing:.06em;padding:5px 10px;border-radius:10px;background:rgba(255,255,255,.1)}
+.skgstatus.turn{color:#ffb27a}
+.skgstatus.share{background:#5fff9a;color:#06301a}
+.skgstatus.done{background:rgba(255,255,255,.08);color:rgba(255,255,255,.75)}
+.skgmeta{font-size:12px;font-weight:700;opacity:.7;overflow-wrap:anywhere}
+.skgrm{position:absolute;top:8px;right:8px;width:38px;height:38px;border:0;border-radius:12px;background:rgba(255,255,255,.1);color:#fff;font-size:16px;font-weight:900;box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)}
+.skgrm.ask{position:static;display:flex;align-items:center;gap:8px;width:auto;height:auto;margin:0 10px 10px;padding:6px 8px;background:rgba(190,60,40,.35)}
+.skgrm.ask span{font-weight:900;font-size:13px;letter-spacing:.08em;margin-right:auto;padding-left:4px}
+.skgrm.ask button{min-width:64px;min-height:40px;border:0;border-radius:10px;font-weight:900;font-size:14px;letter-spacing:.06em;color:#fff;background:rgba(255,255,255,.16)}
+.skgrm.ask button.yes{background:#ff4a3a;color:#fff}

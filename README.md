@@ -435,6 +435,15 @@ Test: `test/stuckair-v0712.js`.
 - **Consistent trick names:** every flat spin is now a "Pop Shove-It": `Pop Shove-It`, `Frontside Pop Shove-It`, `360 Pop Shove-It`, `Frontside 360 Pop Shove-It`, `540 Pop Shove-It`, `Frontside 540 Pop Shove-It`, `720 Pop Shove-It`, `Frontside 720 Pop Shove-It` (rules, classifier fallback, `TRICK_NAMES`, Lab dropdown, Trick Guide cards). `SG.canonicalTrickName()` maps legacy labels (`360 Shove-It`, `Frontside Shove-It`, `FS Shove-It`, `Tre Flip`) onto the canonical name; `SG.sameTrick` / `SG.matchOf`, S.K.A.T.E. matching and saved matches / Lab intent use it.
 - Tests: `test/skatedifficulty-v084.js`.
 
+## v0.9.1 - S.K.A.T.E. multi-game: several matches at once
+
+- **Several games at once:** every S.K.A.T.E. match (Send Link and Pass & Play) is saved under its own 6-char id in a multi-game store (`skatephone.skate.games.v1`, `src/skate-store.js`). Send out several challenges and come back to each one separately, whenever the reply arrives.
+- **GAMES list:** the top-right button in S.K.A.T.E. is now `GAMES (N)` inside a match (`MY GAMES (N)` in the lobby). It opens a list of every saved match as a tappable card: both players with their S·K·A·T·E letter pips, a difficulty pill (`HARD · 3`), a mode tag (`2 PHONES` / `1 PHONE`), a status badge (`ALEX'S TURN · MATCH`, `DILLON'S TURN · SET`, `READY TO SHARE` when your Send Link turn is waiting on the share card, `FINISHED · DILLON WON`), and turn # / last event / time. The open match is highlighted. `+ NEW GAME` at the top starts a new challenge without deleting anything; `✕` on a card asks `REMOVE? YES / NO` inline (no browser pop-up). Buttons only, no text inputs.
+- **Incoming turn links:** a link for a *different* match never overwrites or asks to replace another game: the open match stays in GAMES and the link's match opens (created if new, updated in place if its id is already saved and the link is the same or a newer turn). An *older* turn of the same match still asks first (`This link is from an earlier turn (#1) — your phone already has turn #3 of this match.` with KEEP CURRENT MATCH / LOAD THE LINK), even when another friend's match is open. A live 3-2-1 countdown or 30 s window is never interrupted.
+- **Upgrade:** a match saved by v0.8 / v0.9 (single `skatephone.skate.v1` save) is migrated into the games list automatically.
+- **Limit:** up to 30 saved matches; finished matches are dropped first when the list is full. Active matches are listed above finished ones, newest first.
+- NEW MATCH is replaced by `+ NEW GAME` in the GAMES list (PLAY AGAIN on the victory screen still starts a fresh lobby and keeps the finished match in GAMES).
+
 ## v0.9.0 - S.K.A.T.E. Phase 2: shareable turn links (Send Link · 2 phones)
 
 - **Lobby play mode:** two buttons, `SEND LINK · 2 PHONES` and `PASS & PLAY · 1 PHONE` (Pass & Play stays the default and works exactly as in v0.8.4). The Easy / Medium / Hard selector and Edit Names are unchanged; buttons only, no new text inputs.
