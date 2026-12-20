@@ -13,7 +13,7 @@ const cfg = SG.DEFAULT_CONFIG;
 
 console.log('== points come from the live scoring rules ==');
 check('SG.guide.basePoints exists', typeof G.basePoints === 'function');
-const classifyPts = t => { const r = G.rotationFor(t, cfg); return SG.classify({ yawDeg: r.yawDeg, flipDeg: r.flipDeg, pitchDeg: 0, tiltDeg: 0, airMs: G.airMsFor(t), clipped: 0 }, cfg).points; };
+const classifyPts = t => { const r = G.rotationFor(t, cfg); return SG.classify({ yawDeg: r.yawDeg, flipDeg: r.flipDeg, pitchDeg: G.rotationFor(t, cfg).pitchDeg || 0, tiltDeg: 0, airMs: G.airMsFor(t), clipped: 0 }, cfg).points; };
 check('every guide trick has a non-zero base point value equal to the classifier result', G.tricks.every(t => G.basePoints(t, cfg) > 0 && G.basePoints(t, cfg) === classifyPts(t)),
   G.tricks.map(t => t.name + '=' + G.basePoints(t, cfg)).join(', '));
 check('rule-table tricks use the rule pts exactly', cfg.rules.every(r => { const t = G.tricks.find(x => x.name === r.name); return !t || G.basePoints(t, cfg) === r.pts; }));
@@ -33,9 +33,10 @@ for (const n of ['Frontside 360 Pop Shove-It', 'Frontside 540 Pop Shove-It', 'Fr
 
 console.log('== version / markup ==');
 const html = rd('index.html'), css = rd('style.css'), ui = rd('guide-ui.js');
-check('version is 0.9.3', SG.VERSION === '0.9.3' && /<title>[^<]*v0\.9\.3/.test(html) && /id="ver" class="ver">v0\.9\.3/.test(html));
+const vge = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return true; };
+check('version is 0.9.3 or later', vge(SG.VERSION, '0.9.3') && vge((/<title>[^<]*v([\d.]+)/.exec(html) || [])[1] || '0', '0.9.3') && vge((/id="ver" class="ver">v([\d.]+)/.exec(html) || [])[1] || '0', '0.9.3'), SG.VERSION);
 const tags = [...html.matchAll(/\?v=([\d.]+)/g)].map(x => x[1]);
-check('every ?v= cache-buster is 0.9.3', tags.length >= 10 && tags.every(v => v === '0.9.3'), [...new Set(tags)].join(','));
+check('every ?v= cache-buster is 0.9.3 or later (all equal)', tags.length >= 10 && tags.every(v => v === tags[0] && vge(v, '0.9.3')), [...new Set(tags)].join(','));
 check('README documents v0.9.3', /## v0\.9\.3/.test(rd('README.md')));
 check('detail view markup has base points + scoring note', /id="gPts"/.test(html) && /id="gScoreNote"/.test(html));
 check('cards render points through SG.guide.basePoints', /G\.basePoints\(t, cfg\)/.test(ui) && /class="gpts"/.test(ui));

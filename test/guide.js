@@ -18,7 +18,7 @@ check('180 / 360 / 540 / 720 spins are all in the guide', ['pop-shove-it', '360-
 check('unique ids; every entry has display, blurb, group and integer units', new Set(G.tricks.map(t => t.id)).size === G.tricks.length &&
   G.tricks.every(t => t.display && t.blurb && t.group && Number.isInteger(t.flip) && Number.isInteger(t.shove)));
 check('table stores whole units only (no degrees typed in the table)', G.tricks.every(t => !('flipDeg' in t) && !('yawDeg' in t)));
-check('every guide trick exists in the rule table or is a classifier fallback name', G.tricks.every(t => cfgBase.rules.some(r => r.name === t.name) || /^(Frontside )?\d+ Pop Shove-It$/.test(t.name)));
+check('every guide trick exists in the rule table or is a classifier fallback name', G.tricks.every(t => cfgBase.rules.some(r => r.name === t.name) || /^(Frontside )?\d+ Pop Shove-It$/.test(t.name) || t.name === cfgBase.pitchRule.name));
 check('every classifier rule is in the guide (except triples and the frontside 360 shove-it, deliberately left out of a basic guide)', cfgBase.rules.filter(r => !/Triple|Frontside 360/.test(r.name)).every(r => G.tricks.some(t => t.name === r.name && t.flip === r.flip && t.shove === r.shove)));
 
 console.log('== sign conventions (default config) ==');
@@ -32,7 +32,7 @@ check('360 Flip = kickflip + backside 360 (+360 / -360); Laser = heelflip + fron
 console.log('== animation totals -> classifier ==');
 for (const [label, mod] of [['regular', c => c], ['goofy', c => { c.stance = 'goofy'; }], ['flipSign -1 + yawBacksideSign +1 (mirrored phone)', c => { c.flipSign = -1; c.yawBacksideSign = 1; }]]) {
   const cfg = clone(cfgBase); mod(cfg);
-  const bad = G.tricks.filter(t => { const r = G.classifyTrick(t, cfg); return r.name !== t.name || r.landing !== 'clean' || r.flipN !== t.flip || r.shoveN !== t.shove; });
+  const bad = G.tricks.filter(t => { const r = G.classifyTrick(t, cfg); return r.name !== t.name || r.landing !== 'clean' || r.flipN !== t.flip || r.shoveN !== t.shove || (t.pitch && r.pitchN !== t.pitch); });
   check(`${label}: all ${G.tricks.length} tricks classify as themselves from the animation totals`, bad.length === 0, bad.map(t => t.id).join(','));
 }
 { const cfg = clone(cfgBase); cfg.stance = 'goofy'; check('goofy mirrors both axes of every rotation', G.tricks.every(t => near(G.rotationFor(t, cfg).flipDeg, -rot(t.id).flipDeg + 0) && near(G.rotationFor(t, cfg).yawDeg, -rot(t.id).yawDeg))); }
@@ -44,7 +44,7 @@ for (const stance of ['regular', 'goofy']) {
   for (const t of G.tricks) {
     const r = G.rotationFor(t, cfg), th = [];
     const e = new Engine(cfg, { onThrow: x => th.push(x) });
-    for (const s of synth.makeStream({ flip: r.flipDeg, yaw: r.yawDeg, airMs: G.airMsFor(t), seed: 7 + t.flip * 3 + t.shove, gravSign: -1 })) e.push(s);
+    for (const s of synth.makeStream({ flip: r.flipDeg, yaw: r.yawDeg, pitch: r.pitchDeg || 0, airMs: G.airMsFor(t), seed: 7 + t.flip * 3 + t.shove, gravSign: -1 })) e.push(s);
     if (!(th.length === 1 && th[0].result.name === t.name && th[0].result.landing === 'clean')) bad.push(t.id + '->' + (th[0] ? th[0].result.name : 'none') + (th.length > 1 ? ' x' + th.length : ''));
   }
   check(`${stance}: engine detects every guide trick as that trick at its guide air time`, bad.length === 0, bad.join(' '));
@@ -58,7 +58,7 @@ console.log('== the animation\'s own rotation path, differentiated into gyro rat
   const tr = A => [[A[0][0], A[1][0], A[2][0]], [A[0][1], A[1][1], A[2][1]], [A[0][2], A[1][2], A[2][2]]];
   function stream(trick, cfg) {
     const out = [], dt = 1 / 60, tl = G.timeline(trick), e = 0.002;
-    const Rt = t => { const p = G.poseAt(trick, cfg, t); return G.orientation(p.flipDeg, p.yawDeg); };
+    const Rt = t => { const p = G.poseAt(trick, cfg, t); return G.orientation(p.flipDeg, p.yawDeg, p.pitchDeg); };
     const mkA = (R, k) => { const up = M.mv(tr(R), [0, 1, 0]); return up.map(v => -G9 * k * v); };       // iOS-like sign, device-frame gravity
     let impact = 0;
     for (let t = 0.05; t < tl.total - 0.1; t += dt) {

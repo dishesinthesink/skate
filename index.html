@@ -3,16 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>SkatePhone Toss v0.9.3</title>
+<title>SkatePhone Toss v0.9.4</title>
 <meta name="theme-color" content="#232325">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Toss Skate">
-<link rel="manifest" href="manifest.webmanifest?v=0.9.3">
+<link rel="manifest" href="manifest.webmanifest?v=0.9.4">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="style.css?v=0.9.3">
+<link rel="stylesheet" href="style.css?v=0.9.4">
 </head>
 <body>
 <div id="road" class="road" aria-hidden="true"><div class="road-track"><div class="road-tile"></div><div class="road-tile"></div></div><div class="road-shade"></div></div>
@@ -23,7 +23,7 @@
   <header>
     <div class="stat"><span id="score">0</span><small>score</small></div>
     <div class="stat"><span id="streak">0</span><small>streak</small></div>
-    <div id="ver" class="ver">v0.9.3</div>
+    <div id="ver" class="ver">v0.9.4</div>
     <button id="guideBtn" class="guidetag" aria-label="Trick Guide"><span class="notebook" aria-hidden="true"><svg class="nb-svg" viewBox="0 0 64 44" focusable="false" aria-hidden="true">
         <defs>
           <linearGradient id="nbPaperL" x1="0" x2="1"><stop offset="0" stop-color="#efe6cf"/><stop offset=".78" stop-color="#f7f1e1"/><stop offset="1" stop-color="#cfc3a6"/></linearGradient>
@@ -156,7 +156,7 @@
     <div class="row"><button id="copyData">Copy data as text</button><button id="sendAll">Send data (share file)</button><button id="sendTrim">Share trimmed</button></div>
     <div id="sendOut" class="mono">Every detected throw / spin keeps its raw motion (0.5 s before take-off to 0.8 s after the catch) for the whole session, saved on this phone. Upload sends all of it.</div>
   </div>
-  <div class="foot">Kickflip Lab v0.9.3</div>
+  <div class="foot">Kickflip Lab v0.9.4</div>
 </section>
 
 <section id="guide" class="guide" hidden>
@@ -175,12 +175,13 @@
       <div id="gPhase" class="gphase">HOLD</div>
       <div class="gcounts">
         <div id="gFlipBox" class="gc flip"><small>FLIP &beta; long axis</small><b id="gFlipVal">0&deg;</b><small id="gFlipTgt"></small></div>
+        <div id="gPitchBox" class="gc pitch" hidden><small>PITCH &alpha; short axis</small><b id="gPitchVal">0&deg;</b><small id="gPitchTgt"></small></div>
         <div id="gYawBox" class="gc spin"><small>SPIN &gamma; screen axis</small><b id="gYawVal">0&deg;</b><small id="gYawTgt"></small></div>
       </div>
       <div class="gprog"><i id="gBar"></i></div>
     </div>
     <div class="gctl"><button id="gPlay" class="big">Pause</button><button id="gSlow">Slow-mo</button><button id="gReplay">Replay</button></div>
-    <div class="ghint">Drag the 3D view to orbit &middot; double-tap to reset the view &middot; arrows: <b class="ca">orange = flip (long axis)</b>, <b class="cb">blue = spin (screen axis)</b></div>
+    <div class="ghint">Drag the 3D view to orbit &middot; double-tap to reset the view &middot; arrows: <b class="ca">orange = flip (long axis)</b>, <b class="cb">blue = spin (screen axis)</b>, <b class="cc">purple = pitch (short axis, end-over-end)</b></div>
     <div id="gHow" class="card ghow"></div>
   </div>
 </section>
@@ -193,28 +194,28 @@
   <div id="skGo" class="skgo" hidden aria-live="assertive">GO!</div>
 </section>
 
-<script src="touchguard.js?v=0.9.3"></script>
-<script src="src/config.js?v=0.9.3"></script>
-<script src="src/classifier.js?v=0.9.3"></script>
-<script src="src/flatcal.js?v=0.9.3"></script>
-<script src="src/engine.js?v=0.9.3"></script>
-<script src="src/guide.js?v=0.9.3"></script>
-<script src="src/synth.js?v=0.9.3"></script>
-<script src="src/recorder.js?v=0.9.3"></script>
-<script src="src/session.js?v=0.9.3"></script>
-<script src="src/persist.js?v=0.9.3"></script>
-<script src="app.js?v=0.9.3"></script>
-<script src="src/asphalt.js?v=0.9.3"></script>
-<script src="src/board.js?v=0.9.3"></script>
-<script src="board-ui.js?v=0.9.3"></script>
-<script src="shakeundo.js?v=0.9.3"></script>
-<script src="src/nav.js?v=0.9.3"></script>
-<script src="lab.js?v=0.9.3"></script>
-<script src="guide-ui.js?v=0.9.3"></script>
-<script src="flatcal-ui.js?v=0.9.3"></script>
-<script src="src/skate-mode.js?v=0.9.3"></script>
-<script src="src/skate-link.js?v=0.9.3"></script>
-<script src="src/skate-store.js?v=0.9.3"></script>
-<script src="skate-mode-ui.js?v=0.9.3"></script>
+<script src="touchguard.js?v=0.9.4"></script>
+<script src="src/config.js?v=0.9.4"></script>
+<script src="src/classifier.js?v=0.9.4"></script>
+<script src="src/flatcal.js?v=0.9.4"></script>
+<script src="src/engine.js?v=0.9.4"></script>
+<script src="src/guide.js?v=0.9.4"></script>
+<script src="src/synth.js?v=0.9.4"></script>
+<script src="src/recorder.js?v=0.9.4"></script>
+<script src="src/session.js?v=0.9.4"></script>
+<script src="src/persist.js?v=0.9.4"></script>
+<script src="app.js?v=0.9.4"></script>
+<script src="src/asphalt.js?v=0.9.4"></script>
+<script src="src/board.js?v=0.9.4"></script>
+<script src="board-ui.js?v=0.9.4"></script>
+<script src="shakeundo.js?v=0.9.4"></script>
+<script src="src/nav.js?v=0.9.4"></script>
+<script src="lab.js?v=0.9.4"></script>
+<script src="guide-ui.js?v=0.9.4"></script>
+<script src="flatcal-ui.js?v=0.9.4"></script>
+<script src="src/skate-mode.js?v=0.9.4"></script>
+<script src="src/skate-link.js?v=0.9.4"></script>
+<script src="src/skate-store.js?v=0.9.4"></script>
+<script src="skate-mode-ui.js?v=0.9.4"></script>
 </body>
 </html>

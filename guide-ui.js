@@ -68,7 +68,7 @@
     ctx.fillStyle = col; ctx.fill();
   }
 
-  const FLIP_COL = '#ff9a3c', SPIN_COL = '#7fe3ff';
+  const FLIP_COL = '#ff9a3c', SPIN_COL = '#7fe3ff', PITCH_COL = '#c9a2ff';   // v0.9.4: purple = end-over-end pitch
   function drawOverlay(trick, pose, R) {
     ctx.setTransform(st.dpr, 0, 0, st.dpr, 0, 0); ctx.clearRect(0, 0, st.cw, st.ch);
     const c = [0, pose.y + BASE, 0], up = [0, 1, 0];
@@ -88,7 +88,15 @@
       head(add(c, up, r * 0.95), add(c, up, r * 1.45), SPIN_COL, 11);
       label(add(c, up, r * 1.55), 'SPIN \u03B3', SPIN_COL, 0, -4);
     }
-    if (!trick.flip && !trick.shove) {                  // plain toss
+    if (trick.pitch) {                                  // v0.9.4: end-over-end about the SHORT axis (device X): ring in the plane perpendicular to it
+      const a = G.deviceAxis(R, 0), tgt = pose.targetPitchDeg, cur = pose.pitchDeg, r = 118, back = [0, 0, -1];
+      line(add(c, a, -r * 1.3), add(c, a, r * 1.3), 'rgba(201,162,255,.55)', 2, [5, 5]);
+      ring(c, a, back, r, 0, tgt, 'rgba(201,162,255,.35)', 3, [4, 7]);
+      if (Math.abs(cur) > 1) { const pts = ring(c, a, back, r, 0, cur, PITCH_COL, 6); tipHead(pts, PITCH_COL, 15); }
+      head(add(c, a, r * 1.02), add(c, a, r * 1.32), PITCH_COL, 11);
+      label(add(c, a, r * 1.42), 'PITCH \u03B1', PITCH_COL, 0, -6);
+    }
+    if (!trick.flip && !trick.shove && !trick.pitch) {  // plain toss
       line(add(c, up, 70), add(c, up, 125), 'rgba(255,255,255,.7)', 4, [6, 6]); head(add(c, up, 110), add(c, up, 150), '#fff', 12);
       label(add(c, up, 160), 'straight up, no spin', '#fff', 0, -2);
     }
@@ -103,7 +111,7 @@
   }
   function render() {
     const trick = G.find(st.id); if (!trick) return;
-    const pose = G.poseAt(trick, cfg, st.t), R = G.orientation(pose.flipDeg, pose.yawDeg);
+    const pose = G.poseAt(trick, cfg, st.t), R = G.orientation(pose.flipDeg, pose.yawDeg, pose.pitchDeg);
     worldEl.style.transform = 'rotateX(' + st.pitch + 'deg) rotateY(' + st.yaw + 'deg) scale3d(' + st.scale + ',' + st.scale + ',' + st.scale + ')';
     phoneEl.style.transform = 'translate3d(0px,' + (-(pose.y + BASE)).toFixed(1) + 'px,0px) ' + G.cssMatrix(R);
     phoneEl.style.opacity = pose.fade.toFixed(2);
@@ -117,6 +125,9 @@
     $('gFlipTgt').textContent = 'target ' + sgn(pose.targetFlipDeg) + '\u00B0';
     $('gYawTgt').textContent = 'target ' + sgn(pose.targetYawDeg) + '\u00B0';
     $('gFlipBox').classList.toggle('on', !!trick.flip); $('gYawBox').classList.toggle('on', !!trick.shove);
+    // v0.9.4: Impossible swaps the flip readout for the pitch (short axis) readout
+    const pb = $('gPitchBox'); if (pb) { pb.hidden = !trick.pitch; pb.classList.toggle('on', !!trick.pitch); $('gFlipBox').hidden = !!trick.pitch;
+      if (trick.pitch) { $('gPitchVal').textContent = sgn(pose.pitchDeg) + '\u00B0'; $('gPitchTgt').textContent = 'target ' + sgn(pose.targetPitchDeg) + '\u00B0'; } }
     $('gBar').style.width = (pose.t / pose.total * 100) + '%';
   }
   function resize() {
@@ -131,6 +142,7 @@
   function badge(trick) {
     const r = G.rotationFor(trick, cfg), b = [];
     if (r.flipDeg) b.push('<span class="bf">FLIP ' + sgn(r.flipDeg) + '\u00B0</span>'); if (r.yawDeg) b.push('<span class="bs">SPIN ' + sgn(r.yawDeg) + '\u00B0</span>');
+    if (r.pitchDeg) b.push('<span class="bp">PITCH ' + Math.abs(Math.round(r.pitchDeg)) + '\u00B0</span>');
     return b.length ? b.join('') : '<span class="bn">NO ROTATION</span>';
   }
   function buildList() {
@@ -148,8 +160,8 @@
           '<div class="gmeta"><div class="gd" title="' + d.label + '">' + stars(d.level) + ' <small>' + d.label + '</small></div><div class="gr">' + badge(t) + (sp ? '<span class="bn">' + sp + '</span>' : '') + '</div></div></button>');
       });
     });
-    const sc = G.scoringInfo();
-    el.insertAdjacentHTML('beforeend', '<div class="gscore" id="guideScoring"><b>HOW SCORING WORKS</b>' + esc(sc.summary) + '</div>');
+    const sc = G.scoringInfo(cfg);
+    el.insertAdjacentHTML('beforeend', '<div class="gscore" id="guideScoring"><b>HOW SCORING WORKS</b>' + esc(sc.summary) + (sc.extra ? '<span class="gextra">' + esc(sc.extra) + '</span>' : '') + '</div>');
     el.querySelectorAll('.gcard').forEach(b => b.addEventListener('click', () => showTrick(b.dataset.id)));
   }
   function howTo(trick) {
@@ -158,9 +170,10 @@
     const toss = 'Toss it about 12 inches (1 ft) straight up. The game needs at least <b>' + e.minAirMs + ' ms</b> in the air (|a| under ' + e.freeFallBelowG + ' g) and a spin faster than <b>' + e.spinFasterThanDps + '\u00B0/s</b>.';
     const flick = steps.map(s => esc(s.text)).join('<br>');
     const catchTxt = 'Catch it <b>screen-up</b> with a soft hand (within ' + e.screenUpWithinDeg + '\u00B0; a clean landing is under ' + e.cleanLandingTiltDeg + '\u00B0 of tilt and within ' + e.cleanLandingYawDeg + '\u00B0 of a whole half-turn).';
-    const counts = (trick.flip ? 'Each flip counts from <b>' + e.flipCountsFromDeg + '\u00B0</b> of roll. ' : '') + (trick.shove ? 'Each 180 counts from <b>' + e.shoveCountsFromDeg + '\u00B0</b> of spin. ' : '');
+    const counts = (trick.flip ? 'Each flip counts from <b>' + e.flipCountsFromDeg + '\u00B0</b> of roll. ' : '') + (trick.shove ? 'Each 180 counts from <b>' + e.shoveCountsFromDeg + '\u00B0</b> of spin. ' : '') +
+      (trick.pitch ? 'An end-over-end counts from <b>' + e.pitchCountsFromDeg + '\u00B0</b> of pitch. ' : '');
     $('gHow').innerHTML = '<ol><li><b>Grip</b> \u2014 ' + grip + '</li><li><b>Toss &amp; flick</b> \u2014 ' + toss + '<br>' + flick + '</li><li><b>Catch</b> \u2014 ' + catchTxt + '</li></ol><div class="gnote">' + counts +
-      'Sensor values you should see in the Lab: flip \u03B2 <b>' + sgn(r.flipDeg) + '\u00B0</b>, spin \u03B3 <b>' + sgn(r.yawDeg) + '\u00B0</b> (' + cfg.stance + ' stance).</div>';
+      'Sensor values you should see in the Lab: flip \u03B2 <b>' + sgn(r.flipDeg) + '\u00B0</b>, spin \u03B3 <b>' + sgn(r.yawDeg) + '\u00B0</b>' + (trick.pitch ? ', pitch \u03B1 <b>' + sgn(r.pitchDeg) + '\u00B0</b>' : '') + ' (' + cfg.stance + ' stance).</div>';
   }
   function showTrick(id) {
     const trick = G.find(id); if (!trick) return; st.id = id; st.t = 0; st.playing = true; $('gPlay').textContent = 'Pause';

@@ -550,3 +550,9 @@ html,body{overflow-x:hidden;max-width:100%;width:100%}
   .guidegrid{grid-template-columns:1fr 1fr;gap:10px}
   .guidegrid .gcard.gwide{grid-column:1/-1}
 }
+
+/* ---------- v0.9.4: Trick Guide - Impossible (end-over-end pitch) readout, badge and scoring extra ---------- */
+.gc.pitch b{color:#c9a2ff}.gc[hidden]{display:none}
+.gr .bp{color:#d9c2ff;box-shadow:inset 0 0 0 1px rgba(201,162,255,.55)}
+.ghint .cc{color:#c9a2ff}
+.gscore .gextra{display:block;margin-top:4px;opacity:.9}

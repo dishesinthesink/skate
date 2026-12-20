@@ -38,7 +38,9 @@
     { id: 'fs-540-shove-it', display: 'Frontside 540 Pop Shove-It', name: 'Frontside 540 Pop Shove-It', flip: 0, shove: -3, group: 'Spins',   blurb: 'Three frontside half-turns, flat. Needs a big flick.' },
     { id: 'fs-720-shove-it', display: 'Frontside 720 Pop Shove-It', name: 'Frontside 720 Pop Shove-It', flip: 0, shove: -4, group: 'Spins',   blurb: 'Two full frontside turns, flat. Expert level.' },
     { id: 'triple-kickflip', display: 'Triple Kickflip',  name: 'Triple Kickflip',             flip: 3,  shove: 0,  group: 'Flips',   blurb: 'Three full kickflip rolls in one toss.' },
-    { id: 'triple-heelflip', display: 'Triple Heelflip',  name: 'Triple Heelflip',             flip: -3, shove: 0,  group: 'Flips',   blurb: 'Three full heelflip rolls in one toss.' }
+    { id: 'triple-heelflip', display: 'Triple Heelflip',  name: 'Triple Heelflip',             flip: -3, shove: 0,  group: 'Flips',   blurb: 'Three full heelflip rolls in one toss.' },
+    // v0.9.4: Impossible - end-over-end pitch about the SHORT axis (rotationRate.alpha, device X). pitch = whole 360-degree end-over-end turns.
+    { id: 'impossible',    display: 'Impossible',         name: 'Impossible',                   flip: 0,  shove: 0,  pitch: 1, group: 'Flips', blurb: '360\u00B0 end-over-end flip over the short axis (nose over tail).' }
   ];
   // spin entries the brief calls "180 / 360 / 540 / 720": 180 = Pop Shove-It, 360 = 360 Pop Shove-It, 540 and 720 above
   const SPIN_LABELS = { 'pop-shove-it': '180 spin', '360-shove-it': '360 spin', '540-shove-it': '540 spin', '720-shove-it': '720 spin',
@@ -46,7 +48,7 @@
 
   // Coaching air time (ms) per trick: base + extra per flip / per shove. Guide-owned numbers (not detector thresholds): the test suite
   // replays each trick at this air time through the real engine and requires it to be detected as that trick.
-  const AIR = { base: 520, perFlip: 170, perShove: 110 };
+  const AIR = { base: 520, perFlip: 170, perShove: 110, perPitch: 170 };
   // animation phases (seconds, at 1x): hold before the toss and settle after the catch
   const PHASE = { hold: 0.55, settle: 0.75, crouchPx: 8, dipPx: 10, peakPx: 105, flipStart: 0.06, flipEnd: 0.94 };
 
@@ -59,14 +61,15 @@
   /* raw sensor-sign degrees the phone must accumulate (what the lab prints as "Flip about long axis" / "Spin (yaw)") */
   function rotationFor(trick, cfg) {
     cfg = cfgOrDefault(cfg); const st = stanceOf(cfg);
-    return { flipDeg: trick.flip * 360 * cfg.flipSign * st, yawDeg: trick.shove * 180 * cfg.yawBacksideSign * st };
+    // pitch (end-over-end) is read raw by the classifier (P = quantize(m.pitchDeg, 360)), so no sign / stance factor
+    return { flipDeg: trick.flip * 360 * cfg.flipSign * st, yawDeg: trick.shove * 180 * cfg.yawBacksideSign * st, pitchDeg: (trick.pitch || 0) * 360 };
   }
-  function airMsFor(trick) { return AIR.base + AIR.perFlip * Math.abs(trick.flip) + AIR.perShove * Math.abs(trick.shove); }
+  function airMsFor(trick) { return AIR.base + AIR.perFlip * Math.abs(trick.flip) + AIR.perShove * Math.abs(trick.shove) + AIR.perPitch * Math.abs(trick.pitch || 0); }
 
   /* total rotation -> SG.classify, exactly as the engine would hand it over after a clean, screen-up catch */
   function classifyTrick(trick, cfg) {
     cfg = cfgOrDefault(cfg); const r = rotationFor(trick, cfg);
-    return SG.classify({ yawDeg: r.yawDeg, flipDeg: r.flipDeg, pitchDeg: 0, tiltDeg: 0, airMs: airMsFor(trick), clipped: 0 }, cfg);
+    return SG.classify({ yawDeg: r.yawDeg, flipDeg: r.flipDeg, pitchDeg: r.pitchDeg, tiltDeg: 0, airMs: airMsFor(trick), clipped: 0 }, cfg);
   }
   function pointsOf(trick, cfg) { return classifyTrick(trick, cfg).points; }
 
@@ -83,7 +86,7 @@
     return {
       flipCountsFromDeg: Math.round(q.flipMin * 360), shoveCountsFromDeg: Math.round(q.shoveMin * 180),
       minAirMs: d.minAirMs, maxAirMs: d.maxAirMs, freeFallBelowG: d.ffEnterG, spinFasterThanDps: d.burstEnterDps,
-      screenUpWithinDeg: q.screenUpTiltDeg, cleanLandingYawDeg: q.sloppyYawDeg, cleanLandingTiltDeg: q.sloppyTiltDeg, gyroClipDps: d.clipDps
+      pitchCountsFromDeg: Math.round(q.pitchMin * 360), screenUpWithinDeg: q.screenUpTiltDeg, cleanLandingYawDeg: q.sloppyYawDeg, cleanLandingTiltDeg: q.sloppyTiltDeg, gyroClipDps: d.clipDps
     };
   }
 
@@ -95,7 +98,10 @@
       (r.flipDeg > 0 ? 'RIGHT (blue) edge' : 'LEFT edge') + ' dips first and the screen keeps rolling ' + (flipTurns * 360) + '° back to screen-up.' });
     if (trick.shove) out.push({ axis: 'spin', text: 'Turn flat like a record ' + spinDeg + '° ' + (r.yawDeg < 0 ? 'CLOCKWISE' : 'COUNTER-CLOCKWISE') +
       ' as seen from above, screen up' + (trick.flip ? ', while it rolls' : '') + '. The top (orange) edge ends up pointing ' + (trick.shove % 2 ? 'back at you' : 'forward again') + '.' });
-    if (!trick.flip && !trick.shove) out.push({ axis: 'none', text: 'No rotation. Toss it straight up and let it come straight down.' });
+    if (trick.pitch) out.push({ axis: 'pitch', text: 'Flip it END-OVER-END about the SHORT axis (left edge to right edge): the ' +
+      (trick.pitch > 0 ? 'top (orange) edge lifts up toward you and goes over' : 'bottom edge lifts up toward you and goes over') + ', and the phone tumbles nose-over-tail ' +
+      (Math.abs(trick.pitch) * 360) + '\u00B0 back to screen-up. No sideways roll and no flat spin \u2014 just the tumble.' });
+    if (!trick.flip && !trick.shove && !trick.pitch) out.push({ axis: 'none', text: 'No rotation. Toss it straight up and let it come straight down.' });
     return out;
   }
 
@@ -115,15 +121,15 @@
     } else if (t < tl.hold + tl.air) {                   // free flight
       u = (t - tl.hold) / tl.air; phase = 'air'; y = PHASE.peakPx * 4 * u * (1 - u);
       prog = smooth((u - PHASE.flipStart) / (PHASE.flipEnd - PHASE.flipStart));
-      label = u < PHASE.flipStart + 0.1 ? 'TOSS' : (u < PHASE.flipEnd - 0.02 && (trick.flip || trick.shove) ? 'ROTATE' : (u < 0.6 ? 'UP' : 'CATCH'));
+      label = u < PHASE.flipStart + 0.1 ? 'TOSS' : (u < PHASE.flipEnd - 0.02 && (trick.flip || trick.shove || trick.pitch) ? 'ROTATE' : (u < 0.6 ? 'UP' : 'CATCH'));
       if (u > 0.9) label = 'CATCH';
     } else {                                             // caught: small dip, then settle
       const w = (t - tl.hold - tl.air) / tl.settle; phase = 'settle'; prog = 1;
       y = -PHASE.dipPx * Math.sin(Math.PI * Math.min(1, w * 2.2)) * (w < 0.45 ? 1 : 0); label = w < 0.5 ? 'CATCH' : 'STUCK';
     }
     const fade = t > tl.total - 0.12 ? (tl.total - t) / 0.12 : (t < 0.1 ? t / 0.1 : 1);   // snap back to the start pose hidden by a quick blink
-    return { t, total: tl.total, phase, label, u, prog, y, fade: Math.max(0.15, fade), flipDeg: rot.flipDeg * prog, yawDeg: rot.yawDeg * prog,
-      targetFlipDeg: rot.flipDeg, targetYawDeg: rot.yawDeg, liftPx: y };
+    return { t, total: tl.total, phase, label, u, prog, y, fade: Math.max(0.15, fade), flipDeg: rot.flipDeg * prog, yawDeg: rot.yawDeg * prog, pitchDeg: rot.pitchDeg * prog,
+      targetFlipDeg: rot.flipDeg, targetYawDeg: rot.yawDeg, targetPitchDeg: rot.pitchDeg, liftPx: y };
   }
 
   // ---- 3x3 maths, right-handed world: X right, Y up, Z toward the viewer.  Device frame: x short axis (right), y long axis (top edge), z out of the screen.
@@ -134,7 +140,9 @@
   const FLAT = Rx(-90 * D2R);          // phone flat in the palm, screen up, top edge pointing away from the viewer
   /* device -> world.  Same composition as the engine: yaw about the WORLD vertical applied after the roll about the BODY long axis.
    * rawFlipDeg / rawYawDeg are raw sensor-sign degrees (right-hand rule about device Y and about world up). */
-  function orientation(rawFlipDeg, rawYawDeg) { return mm(Ry(rawYawDeg * D2R), mm(FLAT, Ry(rawFlipDeg * D2R))); }
+  /* v0.9.4: rawPitchDeg = end-over-end rotation about the BODY short axis (device X), applied in the body frame like the roll.
+   * +pitch lifts the top edge up toward the viewer (same sense as the synth / engine pitchDeg). */
+  function orientation(rawFlipDeg, rawYawDeg, rawPitchDeg) { return mm(Ry(rawYawDeg * D2R), mm(FLAT, mm(Rx((rawPitchDeg || 0) * D2R), Ry(rawFlipDeg * D2R)))); }
   // CSS world has y DOWN: C = F R F with F = diag(1,-1,1); returns a CSS matrix3d() string (column-major)
   function cssMatrix(R) {
     const f = [1, -1, 1], c = (i, j) => (f[i] * f[j] * R[i][j]).toFixed(5);
@@ -149,9 +157,12 @@
   const MAX_STREAK_MULT = 5;
   function basePoints(trick, cfg) { const c = classifyTrick(trick, cfg); return c.landing === 'bail' ? 0 : c.points; }
   function fmtPts(n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
-  function scoringInfo() {
-    return { maxStreakMult: MAX_STREAK_MULT, sloppyFactor: 0.5,
+  function scoringInfo(cfg) {
+    cfg = cfgOrDefault(cfg); const f = cfg.fallbackPts;
+    return { maxStreakMult: MAX_STREAK_MULT, sloppyFactor: 0.5, perFlip: f.perFlip, perShove: f.perShove,
       summary: 'Points shown are base points for a clean catch. A sketchy landing scores half, a bail 0. In free skate each landed trick in a row raises your streak, and the trick scores base \u00D7 streak (up to \u00D7' + MAX_STREAK_MULT + ').',
+      extra: 'Bigger combos not listed here scale up: +' + f.perShove + ' pts per extra 180\u00B0 of spin and +' + f.perFlip + ' pts per flip (e.g. 900 Pop Shove-It ' +
+        fmtPts(f.base + 5 * f.perShove) + ', 540 Kickflip ' + fmtPts(f.base + f.perFlip + 3 * f.perShove) + ', 720 Kickflip ' + fmtPts(f.base + f.perFlip + 4 * f.perShove) + ').',
       detail: 'Clean catch = full base points \u00B7 sketchy landing = half \u00B7 bail = 0. Free skate: base \u00D7 streak, up to \u00D7' + MAX_STREAK_MULT + '.' };
   }
 

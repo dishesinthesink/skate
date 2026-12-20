@@ -469,3 +469,10 @@ Test: `test/stuckair-v0712.js`.
 - **Handoff card:** recap of what just happened, `SHARE TURN TO <OPPONENT>` (iOS share sheet via `navigator.share`, with a short message like "S.K.A.T.E. (Hard) — Dillon set Varial Heelflip, Laser Flip, 360 Pop Shove-It. Your turn to match all 3!"), `COPY LINK` (clipboard with a fallback that leaves no focused text field), and `CONTINUE ON THIS PHONE`.
 - **Opening a link:** the S.K.A.T.E. overlay opens straight into the incoming turn with a recap banner, the scoreboard, difficulty badge, target tricks and `GET READY (3-2-1)`. The link is then removed from the address bar. An older turn of the same match, or a different match while one is in progress, asks `KEEP CURRENT MATCH` / `LOAD THE LINK` first.
 - Tests: `test/skatelink-v090.js`.
+
+## v0.9.4 - Trick Guide: Impossible (end-over-end)
+
+- **Impossible added** to the Trick Guide under **Flips**: "360° end-over-end flip over the short axis (nose over tail)." It shows a purple **PITCH 360°** badge and its base points read live from `cfg.pitchRule.pts` (80 PTS) through `SG.guide.basePoints()`, so re-tuning `pitchRule.pts` re-tunes the guide. Difficulty comes from the points (80 = Expert on the guide's scale). The guide now lists 22 tricks.
+- **3D preview:** the guide's orientation now takes an optional end-over-end pitch about the phone's short axis (device X), so the 3D phone tumbles nose-over-tail a full 360° during the air phase. A purple pitch ring / arrow (**PITCH α**) is drawn around the short axis, and the readout tile switches to **PITCH α short axis** (current angle, target +360°). The how-to explains the tumble in inches and shows the Lab sensor value pitch α +360°.
+- **How Scoring Works:** adds one line for unlisted bigger combos, from the live fallback points: +20 pts per extra 180° of spin and +30 pts per flip (900 Pop Shove-It 110, 540 Kickflip 100, 720 Kickflip 120).
+- Tests: `test/guideimpossible-v094.js`.
