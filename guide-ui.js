@@ -139,12 +139,17 @@
       const tr = G.tricks.filter(t => t.group === gp); if (!tr.length) return;
       tr.sort((a, b) => G.difficulty(a, cfg).points - G.difficulty(b, cfg).points);
       el.insertAdjacentHTML('beforeend', '<div class="gh">' + gp + '</div>');
-      tr.forEach(t => {
+      tr.forEach((t, i) => {
         const d = G.difficulty(t, cfg), sp = G.spinLabels[t.id];
-        el.insertAdjacentHTML('beforeend', '<button class="gcard" data-id="' + t.id + '"><div class="gn">' + esc(t.display) + '</div>' +
-          '<div class="gd" title="' + d.label + '">' + stars(d.level) + ' <small>' + d.label + '</small></div><div class="gb">' + esc(t.blurb) + '</div><div class="gr">' + badge(t) + (sp ? '<span class="bn">' + sp + '</span>' : '') + '</div></button>');
+        const pts = G.basePoints(t, cfg);
+        el.insertAdjacentHTML('beforeend', '<button class="gcard' + (tr.length % 2 === 1 && i === tr.length - 1 ? ' gwide' : '') + '" data-id="' + t.id + '" data-pts="' + pts + '">' +
+          '<div class="gtl"><div class="gn">' + esc(t.display) + '</div><div class="gpts" aria-label="' + pts + ' points">' + G.fmtPts(pts) + ' <small>PTS</small></div></div>' +
+          '<div class="gb">' + esc(t.blurb) + '</div>' +
+          '<div class="gmeta"><div class="gd" title="' + d.label + '">' + stars(d.level) + ' <small>' + d.label + '</small></div><div class="gr">' + badge(t) + (sp ? '<span class="bn">' + sp + '</span>' : '') + '</div></div></button>');
       });
     });
+    const sc = G.scoringInfo();
+    el.insertAdjacentHTML('beforeend', '<div class="gscore" id="guideScoring"><b>HOW SCORING WORKS</b>' + esc(sc.summary) + '</div>');
     el.querySelectorAll('.gcard').forEach(b => b.addEventListener('click', () => showTrick(b.dataset.id)));
   }
   function howTo(trick) {
@@ -161,6 +166,9 @@
     const trick = G.find(id); if (!trick) return; st.id = id; st.t = 0; st.playing = true; $('gPlay').textContent = 'Pause';
     const d = G.difficulty(trick, cfg);
     $('gName').textContent = trick.display; $('gDiff').innerHTML = stars(d.level) + ' <small>' + d.label + ' \u00B7 ' + d.points + ' pts</small>'; $('gBlurb').textContent = trick.blurb;
+    const bp = G.basePoints(trick, cfg);
+    $('gPts').innerHTML = '<small>BASE POINTS</small><b>' + G.fmtPts(bp) + ' PTS</b>'; $('gPts').dataset.pts = bp;
+    $('gScoreNote').textContent = G.scoringInfo().detail;
     howTo(trick); $('guideList').hidden = true; $('guideDetail').hidden = false; $('guide').scrollTop = 0; $('guideBackBtn').textContent = '\u2190 All tricks';
     resize(); st.last = 0; cancelAnimationFrame(st.raf); st.raf = requestAnimationFrame(frame); render();
   }

@@ -33,9 +33,9 @@ function missRound(s) { if (s.phase === 'result') s = M.nextTurn(s); s = play(s,
 
 // ======================= version =======================
 {
-  check('version bumped to 0.9.2', SG.VERSION === '0.9.2', SG.VERSION);
+  check('version bumped to 0.9.2 or later', SG.VERSION >= '0.9.2', SG.VERSION);
   const html = rd('index.html');
-  check('index.html shows v0.9.2 and cache-busts with v=0.9.2', /<title>[^<]*v0\.9\.2<\/title>/.test(html) && !/v=0\.9\.1/.test(html) && !/>v0\.9\.1</.test(html));
+  check('index.html shows v0.9.2 or later and no stale v0.9.1', (() => { const m = /<title>[^<]*v(\d+)\.(\d+)\.(\d+)<\/title>/.exec(html); return !!m && (+m[1] > 0 || +m[2] > 9 || (+m[2] === 9 && +m[3] >= 2)) && !/v=0\.9\.1/.test(html) && !/>v0\.9\.1</.test(html); })());
   check('README documents v0.9.2', /## v0\.9\.2/.test(rd('README.md')));
 }
 

@@ -435,6 +435,14 @@ Test: `test/stuckair-v0712.js`.
 - **Consistent trick names:** every flat spin is now a "Pop Shove-It": `Pop Shove-It`, `Frontside Pop Shove-It`, `360 Pop Shove-It`, `Frontside 360 Pop Shove-It`, `540 Pop Shove-It`, `Frontside 540 Pop Shove-It`, `720 Pop Shove-It`, `Frontside 720 Pop Shove-It` (rules, classifier fallback, `TRICK_NAMES`, Lab dropdown, Trick Guide cards). `SG.canonicalTrickName()` maps legacy labels (`360 Shove-It`, `Frontside Shove-It`, `FS Shove-It`, `Tre Flip`) onto the canonical name; `SG.sameTrick` / `SG.matchOf`, S.K.A.T.E. matching and saved matches / Lab intent use it.
 - Tests: `test/skatedifficulty-v084.js`.
 
+## v0.9.3 - Trick Guide: compact layout + point values
+
+- **Layout:** on phones the Trick Guide list is one full-width column of compact cards, so there are no orphan half-rows (Basics had one card, Shove-its three) and no wasted space. Each card: trick name with a gold **NN PTS** badge on the top line, a one-line description, then difficulty dots + label on the left and the rotation pills on the right. About 6 tricks fit on a 390x844 screen. From 600 px wide the list goes back to two columns, and an odd last card in a group spans the full row.
+- **Points:** every card shows the trick's base points, read live from the classifier / rule table through SG.guide.basePoints() (rule pts, or fallbackPts for unlisted tricks), so the guide cannot drift from the game. The 3D detail view shows a **BASE POINTS** badge under the description plus a one-line scoring note, and a **HOW SCORING WORKS** strip sits at the bottom of the list.
+- **How scoring actually works (unchanged):** base points for a clean catch; a sketchy landing scores half; a bail scores 0 and resets the streak; in free skate the score grows by base points x streak, capped at x5. There is no height / airtime bonus.
+- **New guide entries:** Frontside 360 Pop Shove-It (45), Frontside 540 Pop Shove-It (70), Frontside 720 Pop Shove-It (90), Triple Kickflip (140), Triple Heelflip (140). The guide now lists 21 tricks.
+- Tests: test/guidelayout-v093.js.
+
 ## v0.9.2 - S.K.8.: shorter 3-letter game
 
 - **Game length in the lobby:** a `GAME LENGTH` selector with two buttons, `S.K.A.T.E. · 5 LETTERS` (default) and `S.K.8. · 3 LETTERS`, sits under Difficulty. Buttons only, no new text inputs.

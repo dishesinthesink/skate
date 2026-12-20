@@ -32,10 +32,17 @@
     { id: 'laser-flip',    display: 'Laser Flip',       name: 'Laser Flip',             flip: -1, shove: -2, group: 'Combos',  blurb: 'Inward-heel style: heelflip roll plus a frontside 360 spin.' },
     { id: '360-flip',      display: '360 Flip',               name: '360 Flip',               flip: 1,  shove: 2,  group: 'Combos',  blurb: 'The tre: kickflip roll plus a backside 360 spin.' },
     { id: '540-shove-it',  display: '540 Pop Shove-It',         name: '540 Pop Shove-It',           flip: 0,  shove: 3,  group: 'Spins',   blurb: 'Three backside half-turns, flat. Needs a big flick.' },
-    { id: '720-shove-it',  display: '720 Pop Shove-It',         name: '720 Pop Shove-It',           flip: 0,  shove: 4,  group: 'Spins',   blurb: 'Two full backside turns, flat. Expert level.' }
+    { id: '720-shove-it',  display: '720 Pop Shove-It',         name: '720 Pop Shove-It',           flip: 0,  shove: 4,  group: 'Spins',   blurb: 'Two full backside turns, flat. Expert level.' },
+    // v0.9.3: the frontside mirrors and the triples, so the guide covers every flat trick the classifier can name
+    { id: 'fs-360-shove-it', display: 'Frontside 360 Pop Shove-It', name: 'Frontside 360 Pop Shove-It', flip: 0, shove: -2, group: 'Shove-its', blurb: 'Two frontside half-turns in one toss, flat.' },
+    { id: 'fs-540-shove-it', display: 'Frontside 540 Pop Shove-It', name: 'Frontside 540 Pop Shove-It', flip: 0, shove: -3, group: 'Spins',   blurb: 'Three frontside half-turns, flat. Needs a big flick.' },
+    { id: 'fs-720-shove-it', display: 'Frontside 720 Pop Shove-It', name: 'Frontside 720 Pop Shove-It', flip: 0, shove: -4, group: 'Spins',   blurb: 'Two full frontside turns, flat. Expert level.' },
+    { id: 'triple-kickflip', display: 'Triple Kickflip',  name: 'Triple Kickflip',             flip: 3,  shove: 0,  group: 'Flips',   blurb: 'Three full kickflip rolls in one toss.' },
+    { id: 'triple-heelflip', display: 'Triple Heelflip',  name: 'Triple Heelflip',             flip: -3, shove: 0,  group: 'Flips',   blurb: 'Three full heelflip rolls in one toss.' }
   ];
   // spin entries the brief calls "180 / 360 / 540 / 720": 180 = Pop Shove-It, 360 = 360 Pop Shove-It, 540 and 720 above
-  const SPIN_LABELS = { 'pop-shove-it': '180 spin', '360-shove-it': '360 spin', '540-shove-it': '540 spin', '720-shove-it': '720 spin' };
+  const SPIN_LABELS = { 'pop-shove-it': '180 spin', '360-shove-it': '360 spin', '540-shove-it': '540 spin', '720-shove-it': '720 spin',
+    'fs-shove-it': '180 spin', 'fs-360-shove-it': '360 spin', 'fs-540-shove-it': '540 spin', 'fs-720-shove-it': '720 spin' };
 
   // Coaching air time (ms) per trick: base + extra per flip / per shove. Guide-owned numbers (not detector thresholds): the test suite
   // replays each trick at this air time through the real engine and requires it to be detected as that trick.
@@ -136,7 +143,19 @@
   // world direction of a device axis for the current pose (axis 0 = x short, 1 = y long/top edge, 2 = z screen normal)
   function deviceAxis(R, axis) { return mv(R, [axis === 0 ? 1 : 0, axis === 1 ? 1 : 0, axis === 2 ? 1 : 0]); }
 
-  SG.guide = { tricks: GUIDE_TRICKS, find, spinLabels: SPIN_LABELS, AIR, PHASE, rotationFor, airMsFor, classifyTrick, difficulty, expects, describe, timeline, poseAt,
+  /* v0.9.3: points shown in the Trick Guide. basePoints() is the clean-landing value the classifier gives this trick, read through
+   * SG.classify (rule table pts / fallbackPts), so the guide can never drift from the game. scoringInfo() describes the real free-skate
+   * scoring in app.js: score += points * min(streak, MAX_STREAK_MULT); sketchy landing = half points; bail = 0. There is no height bonus. */
+  const MAX_STREAK_MULT = 5;
+  function basePoints(trick, cfg) { const c = classifyTrick(trick, cfg); return c.landing === 'bail' ? 0 : c.points; }
+  function fmtPts(n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+  function scoringInfo() {
+    return { maxStreakMult: MAX_STREAK_MULT, sloppyFactor: 0.5,
+      summary: 'Points shown are base points for a clean catch. A sketchy landing scores half, a bail 0. In free skate each landed trick in a row raises your streak, and the trick scores base \u00D7 streak (up to \u00D7' + MAX_STREAK_MULT + ').',
+      detail: 'Clean catch = full base points \u00B7 sketchy landing = half \u00B7 bail = 0. Free skate: base \u00D7 streak, up to \u00D7' + MAX_STREAK_MULT + '.' };
+  }
+
+  SG.guide = { tricks: GUIDE_TRICKS, find, basePoints, fmtPts, scoringInfo, MAX_STREAK_MULT, spinLabels: SPIN_LABELS, AIR, PHASE, rotationFor, airMsFor, classifyTrick, difficulty, expects, describe, timeline, poseAt,
     orientation, cssMatrix, deviceAxis, FLAT, math: { mm, mv, Rx, Ry } };
   if (typeof module !== 'undefined') module.exports = SG.guide;
 })(typeof window !== 'undefined' ? window : globalThis);
