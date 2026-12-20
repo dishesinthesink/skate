@@ -49,6 +49,10 @@
   const other = i => (i === 0 ? 1 : 0);
   // v0.8.4: compare canonical trick names so legacy labels ("360 Shove-It" vs "360 Pop Shove-It") are the same trick
   const canon = s => (SG.canonicalTrickName ? SG.canonicalTrickName(s) : s);
+  // v0.9.5: rotation cap helpers (SG.capTrick lives in src/config.js; without it nothing is capped)
+  const capOf = a => (SG.capTrick && a ? SG.capTrick(a) : null);
+  const capName = x => (SG.capTrickName && typeof x === 'string' ? SG.capTrickName(x) : x);
+  const capJoined = x => (typeof x === 'string' ? x.split(' · ').map(capName).join(' · ') : x);
   const norm = s => String(canon(s) || '').toLowerCase().replace(/[\s\-_]+/g, '');
 
   function create(names, difficulty, word) {
@@ -146,9 +150,16 @@
     if (s.phase !== 'recording') return s;
     const landing = a && a.landing ? a.landing : 'clean';
     s.attemptSeq++;
-    s.attempts.push({ id: s.attemptSeq, n: s.attempts.length + 1, name: String(canon((a && a.name) || '?')), landing,
-      airMs: a && a.airMs != null ? Math.round(a.airMs) : null, tried: a && a.attempt ? String(a.attempt) : null,
-      match: s.role === 'match' && landing !== 'bail' && inChallenge(s, a && a.name) });
+    // v0.9.5: S.K.A.T.E. / S.K.8. rotation cap (3x flips / 1080 deg spins): clamp before recording, so the capped trick is what is
+    // shown on the banner, selected, submitted and matched.
+    const cap = capOf(a);
+    const nm = cap && landing !== 'bail' ? cap.name : (a && a.name);   // bails keep 'BAILED'
+    const tried = a && a.attempt ? String(cap && cap.capped ? cap.name : a.attempt) : null;
+    const att = { id: s.attemptSeq, n: s.attempts.length + 1, name: String(canon(nm || '?')), landing,
+      airMs: a && a.airMs != null ? Math.round(a.airMs) : null, tried: tried ? String(canon(tried)) : null,
+      match: s.role === 'match' && landing !== 'bail' && inChallenge(s, nm) };
+    if (cap && cap.capped && landing !== 'bail') { att.capped = true; att.original = String(canon(cap.original)); }
+    s.attempts.push(att);
     return s;
   }
 
@@ -331,12 +342,14 @@
     const cn = x => (typeof x === 'string' ? canon(x) : x);
     const cnl = l => Array.isArray(l) ? l.map(cn) : l;
     o.attempts.forEach(a => { if (a) { a.name = cn(a.name); if (a.tried) a.tried = cn(a.tried); } });
-    o.challengeTricks = cnl(o.challengeTricks);
-    if (o.challenge != null) o.challenge = o.challengeTricks.length > 1 ? joinTricks(o.challengeTricks) : cn(o.challenge);
-    o.log.forEach(x => { if (!x) return; ['trick', 'submitted'].forEach(k => { if (typeof x[k] === 'string') x[k] = x[k].split(' · ').map(cn).join(' · '); });
-      ['tricks', 'submittedTricks'].forEach(k => { if (Array.isArray(x[k])) x[k] = cnl(x[k]); }); });
-    if (o.result) { const x = o.result; ['trick', 'submitted'].forEach(k => { if (typeof x[k] === 'string') x[k] = x[k].split(' · ').map(cn).join(' · '); });
-      ['tricks', 'submittedTricks'].forEach(k => { if (Array.isArray(x[k])) x[k] = cnl(x[k]); }); }
+    // v0.9.5: saved matches never keep a trick above the 3x / 1080 deg cap
+    o.attempts.forEach(a => { if (!a) return; const c = capOf(a.name); if (c && c.capped) { a.capped = true; a.original = a.original || String(a.name); a.name = cn(c.name); } if (a.tried) a.tried = capName(a.tried); });
+    o.challengeTricks = cnl(o.challengeTricks).map(capName);
+    if (o.challenge != null) o.challenge = o.challengeTricks.length > 1 ? joinTricks(o.challengeTricks) : capName(cn(o.challenge));
+    o.log.forEach(x => { if (!x) return; ['trick', 'submitted'].forEach(k => { if (typeof x[k] === 'string') x[k] = capJoined(x[k].split(' · ').map(cn).join(' · ')); });
+      ['tricks', 'submittedTricks'].forEach(k => { if (Array.isArray(x[k])) x[k] = cnl(x[k]).map(capName); }); });
+    if (o.result) { const x = o.result; ['trick', 'submitted'].forEach(k => { if (typeof x[k] === 'string') x[k] = capJoined(x[k].split(' · ').map(cn).join(' · ')); });
+      ['tricks', 'submittedTricks'].forEach(k => { if (Array.isArray(x[k])) x[k] = cnl(x[k]).map(capName); }); }
     return o;
   }
 

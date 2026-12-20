@@ -82,10 +82,12 @@
     return bytesUtf8(bytes);
   }
 
-  const encTrick = name => { const c = canon(name); const i = TRICK_CODES.indexOf(c); return i >= 0 ? i : String(c); };
+  // v0.9.5: S.K.A.T.E. rotation cap - links never carry / accept a trick above 3x flips / 1080 deg spins
+  const capN = x => (SG.capTrickName && typeof x === 'string' ? SG.capTrickName(x) : x);
+  const encTrick = name => { const c = capN(canon(name)); const i = TRICK_CODES.indexOf(c); return i >= 0 ? i : String(c); };
   function decTrick(x) {
     if (typeof x === 'number' && Number.isInteger(x) && x >= 0 && x < TRICK_CODES.length) return TRICK_CODES[x];
-    if (typeof x === 'string' && x.trim() && x.length <= 40) return String(canon(x.replace(/\s+/g, ' ').trim()));
+    if (typeof x === 'string' && x.trim() && x.length <= 40) return String(capN(canon(x.replace(/\s+/g, ' ').trim())));
     return null;
   }
   const encList = l => (l || []).map(encTrick);

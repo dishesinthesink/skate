@@ -401,7 +401,9 @@
     onThrow(rec) {
       if (!open || S.phase !== 'recording') return;
       const r = rec.result || {};
-      S = M.addAttempt(S, { name: r.name, landing: r.landing, airMs: rec.measure ? rec.measure.airMs : null, attempt: r.attempt });
+      // v0.9.5: pass the classifier's rotation counts so the S.K.A.T.E. cap (3x flips / 1080 deg spins) clamps exactly
+      S = M.addAttempt(S, { name: r.name, landing: r.landing, airMs: rec.measure ? rec.measure.airMs : null, attempt: r.attempt,
+        flipN: r.flipN, shoveN: r.shoveN, pitchN: r.pitchN });
       save();
       render();
       if (r.landing === 'bail') toast('Bailed' + (r.attempt && r.attempt !== 'BAILED' ? ' (' + r.attempt + ')' : '') + ' — keep tossing');
@@ -566,9 +568,14 @@
       const badge = !sel ? '' : (N === 1 ? 'SELECTED' : (at + 1) + '/' + N);
       return '<li><button type="button" class="skbanner' + (sel ? ' sel' : '') + (a.match ? ' match' : '') + (k % 2 ? ' alt' : '') + '" data-id="' + a.id + '" aria-pressed="' + sel + '">' +
         '<span class="skbn">' + esc(up(a.name)) + '</span><span class="skbs">' + esc(stats) + '</span>' +
+        (a.capped ? '<span class="skcap" title="Landed ' + esc(up(a.original || '')) + '">' + esc(capPill()) + (a.original ? ' · LANDED ' + esc(up(a.original)) : '') + '</span>' : '') +
         (a.match ? '<span class="skmatch">MATCH!</span>' : '') + (sel ? '<span class="sksel">' + badge + '</span>' : '') + '</button></li>';
     }).join('') + '</ul>';
   }
+  // v0.9.5: rotation cap labels from the config (SG.SKATE_CAP)
+  const CAP = SG.SKATE_CAP || { maxFlips: 3, maxShoves: 6 };
+  const capPill = () => 'CAPPED AT ' + CAP.maxFlips + '\u00d7 / ' + (CAP.maxShoves * 180) + '\u00b0 MAX';
+  const capRule = () => '<div class="skcaprule" id="skCapRule" role="note">MAX ' + CAP.maxFlips + '\u00d7 FLIPS / ' + (CAP.maxShoves * 180) + '\u00b0 SPINS</div>';
   const btn = (name, label, cls) => '<button type="button" class="skbtn ' + (cls || '') + '" data-act="' + name + '">' + label + '</button>';
 
 
@@ -723,6 +730,7 @@
               btn('editnames', 'EDIT NAMES', 'ghost')) +
           difficultyPicker() +
           lengthPicker() +
+          capRule() +
           btn('start', 'START MATCH', 'primary big') +
           (gamesCount() ? btn('games', 'MY GAMES (' + gamesCount() + ')', 'ghost skmygames') : '') + '</div>';
       case 'ready': {

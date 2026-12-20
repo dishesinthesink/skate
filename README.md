@@ -470,6 +470,15 @@ Test: `test/stuckair-v0712.js`.
 - **Opening a link:** the S.K.A.T.E. overlay opens straight into the incoming turn with a recap banner, the scoreboard, difficulty badge, target tricks and `GET READY (3-2-1)`. The link is then removed from the address bar. An older turn of the same match, or a different match while one is in progress, asks `KEEP CURRENT MATCH` / `LOAD THE LINK` first.
 - Tests: `test/skatelink-v090.js`.
 
+## v0.9.5 - S.K.A.T.E. multiplayer: 3× flip / 1080° spin cap
+
+- **Why:** in multiplayer, players were throwing the phone very high to reach huge rotations. S.K.A.T.E. and S.K.8. (Pass & Play and Send Link) now cap every landed trick at **3× flips / 1080° spins**. **Free Skate and the Lab stay uncapped.**
+- **Cap values (`src/config.js`, `SG.SKATE_CAP`):** `maxFlips: 3` (1 flip = 360°, so 3 = 1080° = Triple), `maxShoves: 6` (1 shove = 180°, so 6 = 1080° = 3 full spins), `maxPitch: 1` (Impossible).
+- **Clamping (`SG.capTrick` / `SG.capTrickName`):** a landed toss in a S.K.A.T.E. turn whose |flips| > 3 or |shoves| > 6 is clamped (sign kept) and renamed with the classifier's own naming (`SG.trickName`, shared with `classify()`), keeping the spin direction. Examples: `1260 Pop Shove-It` / `1440 Pop Shove-It` -> `1080 Pop Shove-It`, `Frontside 1260 Pop Shove-It` -> `Frontside 1080 Pop Shove-It`, `4x Kickflip` / `Quad Kickflip` -> `Triple Kickflip`, `5x Heelflip` -> `Triple Heelflip`, `1260 Kickflip` -> `1080 Kickflip`, `1440 4x Kickflip` -> `1080 Triple Kickflip`. The capped trick is what is recorded, shown on the banner, selected, submitted, matched and logged, for the setter and the defender.
+- **Links and saves:** turn links cap trick names when encoding and decoding, and saved matches are capped when hydrated, so nothing above 3× / 1080° can be set in S.K.A.T.E.
+- **Feedback:** a capped landed banner shows an amber pill `CAPPED AT 3× / 1080° MAX · LANDED <original trick>`. The S.K.A.T.E. lobby shows a small `MAX 3× FLIPS / 1080° SPINS` pill above START MATCH.
+- Tests: `test/skatecap-v095.js`.
+
 ## v0.9.4 - Trick Guide: Impossible (end-over-end)
 
 - **Impossible added** to the Trick Guide under **Flips**: "360° end-over-end flip over the short axis (nose over tail)." It shows a purple **PITCH 360°** badge and its base points read live from `cfg.pitchRule.pts` (80 PTS) through `SG.guide.basePoints()`, so re-tuning `pitchRule.pts` re-tunes the guide. Difficulty comes from the points (80 = Expert on the guide's scale). The guide now lists 22 tricks.

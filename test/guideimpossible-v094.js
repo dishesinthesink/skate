@@ -53,9 +53,10 @@ check('scoring note uses no metric units', !/\b(cm|centimet|met(er|re)s?)\b/i.te
 
 console.log('== version / markup ==');
 const html = rd('index.html');
-check('version is 0.9.4 in config, title, version tag', SG.VERSION === '0.9.4' && /<title>[^<]*v0\.9\.4/.test(html) && /id="ver" class="ver">v0\.9\.4/.test(html));
+const vge = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return true; };
+check('version is 0.9.4 or later in config, title, version tag', vge(SG.VERSION, '0.9.4') && vge((/<title>[^<]*v([\d.]+)/.exec(html) || [])[1] || '0', '0.9.4') && vge((/id="ver" class="ver">v([\d.]+)/.exec(html) || [])[1] || '0', '0.9.4'), SG.VERSION);
 const tags = [...html.matchAll(/\?v=([\d.]+)/g)].map(x => x[1]);
-check('every ?v= cache-buster is 0.9.4', tags.length >= 10 && tags.every(v => v === '0.9.4'), [...new Set(tags)].join(','));
+check('every ?v= cache-buster matches SG.VERSION (0.9.4 or later)', tags.length >= 10 && tags.every(v => v === SG.VERSION) && vge(SG.VERSION, '0.9.4'), [...new Set(tags)].join(','));
 check('README documents v0.9.4', /## v0\.9\.4/.test(rd('README.md')));
 check('pitch readout tile markup exists', /id="gPitchBox"/.test(html) && /PITCH &alpha; short axis/.test(html));
 

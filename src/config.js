@@ -117,6 +117,60 @@
     fallbackPts: { base: 10, perFlip: 30, perShove: 20 }
   };
 
+  /* v0.9.5: S.K.A.T.E. / S.K.8. multiplayer rotation cap (Pass & Play and Send Link). Single source of truth.
+   * 1 flip = 360 deg, so maxFlips 3 = 1080 deg (Triple). 1 shove = 180 deg, so maxShoves 6 = 1080 deg (3 full spins).
+   * Free Skate and the Lab are NOT capped. */
+  SG.SKATE_CAP = { maxFlips: 3, maxShoves: 6, maxPitch: 1 };
+
+  const capClamp = (n, mx) => (n > mx ? mx : n < -mx ? -mx : n);
+  const FLIP_WORDS = { double: 2, triple: 3, quad: 4, quadruple: 4, quint: 5, quintuple: 5 };
+  // trick name -> { flipN, shoveN, pitchN } (null if the name is not a rotation trick, e.g. BAILED)
+  function countsFromName(name, cfg) {
+    if (name == null) return null;
+    const n = String(SG.canonicalTrickName(name)).replace(/\s+/g, ' ').trim();
+    if (!n) return null;
+    if (cfg.pitchRule && n.toLowerCase() === String(cfg.pitchRule.name).toLowerCase()) return { flipN: 0, shoveN: 0, pitchN: 1 };
+    const rule = cfg.rules.find(r => r.name.toLowerCase() === n.toLowerCase());
+    if (rule) return { flipN: rule.flip, shoveN: rule.shove, pitchN: 0 };
+    let m = /^(frontside )?(\d+) pop shove-it$/i.exec(n);
+    if (m) { const k = Math.round(+m[2] / 180); return { flipN: 0, shoveN: m[1] ? -k : k, pitchN: 0 }; }
+    m = /^(?:(\d+) )?(?:(\d+)x |([a-z]+) )?(kickflip|heelflip)$/i.exec(n);
+    if (m) {
+      let k = 1;
+      if (m[2]) k = +m[2];
+      else if (m[3]) { k = FLIP_WORDS[m[3].toLowerCase()]; if (!k) return null; }
+      const spin = m[1] ? Math.round(+m[1] / 180) : 0;
+      return { flipN: /heel/i.test(m[4]) ? -k : k, shoveN: spin, pitchN: 0 };
+    }
+    return null;
+  }
+  /* capTrick(trick, cfg) -> { name, capped, original, flipN, shoveN }
+   * trick: a classifier result ({ name, attempt, landing, flipN, shoveN, pitchN }) or a trick name string.
+   * Over the cap -> counts clamped to +-maxFlips / +-maxShoves / +-maxPitch and renamed with the classifier's own naming. */
+  SG.capTrick = function (trick, cfg) {
+    cfg = cfg || SG.DEFAULT_CONFIG;
+    const C = SG.SKATE_CAP;
+    const isObj = trick && typeof trick === 'object';
+    const bail = isObj && trick.landing === 'bail';
+    const orig = isObj ? (bail ? trick.attempt : trick.name) : trick;
+    const res = { name: orig, capped: false, original: orig, flipN: null, shoveN: null };
+    let c = null;
+    if (isObj && !bail && typeof trick.flipN === 'number' && typeof trick.shoveN === 'number') c = { flipN: trick.flipN, shoveN: trick.shoveN, pitchN: trick.pitchN | 0 };
+    else c = countsFromName(orig, cfg);
+    if (!c) return res;
+    res.flipN = c.flipN; res.shoveN = c.shoveN;
+    const f = capClamp(c.flipN, C.maxFlips), s = capClamp(c.shoveN, C.maxShoves), p = capClamp(c.pitchN || 0, C.maxPitch);
+    if (f === c.flipN && s === c.shoveN && p === (c.pitchN || 0)) return res;
+    const nm = SG.trickName ? SG.trickName(f, s, p, false, 0, cfg).name : orig;
+    res.flipN = f; res.shoveN = s;
+    res.name = SG.canonicalTrickName(nm);
+    res.capped = String(res.name) !== String(SG.canonicalTrickName(orig));
+    if (!res.capped) res.name = orig;
+    return res;
+  };
+  SG.capTrickName = function (name, cfg) { const r = SG.capTrick(name, cfg); return r.capped ? r.name : name; };
+  SG.skateCapLabel = function () { return 'MAX ' + SG.SKATE_CAP.maxFlips + '\u00d7 FLIPS / ' + (SG.SKATE_CAP.maxShoves * 180) + '\u00b0 SPINS'; };
+
   SG.TRICK_NAMES = SG.DEFAULT_CONFIG.rules.map(r => r.name).concat(['540 Pop Shove-It', 'Frontside 540 Pop Shove-It', '720 Pop Shove-It', 'Frontside 720 Pop Shove-It', '540 Kickflip', '720 Heelflip', 'Impossible', 'BAILED']);
 
   /* v0.8.4: one canonical name per trick everywhere (game banner, Trick Guide, Lab dropdown, S.K.A.T.E.).
@@ -139,7 +193,7 @@
     return hit || n;
   };
 
-  SG.VERSION = '0.9.4';
+  SG.VERSION = '0.9.5';
   SG.CAL_KEY = 'skatephone.cal.v2';   // v2: axis mapping fixed; v1 learned values are discarded
 
   const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));

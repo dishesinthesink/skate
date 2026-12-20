@@ -17,6 +17,31 @@
     return k + 'x ' + w;
   }
 
+  /* v0.9.5: the trick name for quantized rotation counts (flipN = 360 deg flips, shoveN = 180 deg shoves, pitchN = end-over-end).
+   * Shared by classify() and the S.K.A.T.E. rotation cap (SG.skateCap), so a capped trick is named exactly like a thrown one. */
+  function trickName(fn, sn, pn, tumbling, tumbleFrac, cfg) {
+    let name, sub = '', pts;
+    if (tumbling) {
+      const dir = fn > 0 ? 1 : -1;                                         // + kickflip -> 360 Flip, - heelflip -> Laser Flip
+      const rTum = cfg.rules.find(r => r.flip === dir && r.shove === 2 * dir);
+      name = rTum.name; sub = 'tumbling roll: off-axis ' + Math.round(100 * tumbleFrac) + '% of the rotation'; pts = rTum.pts;
+    } else if (pn !== 0) {
+      name = cfg.pitchRule.name; sub = cfg.pitchRule.sub; pts = cfg.pitchRule.pts;
+    } else {
+      const rule = cfg.rules.find(r => r.flip === fn && r.shove === sn);
+      if (rule) { name = rule.name; sub = rule.sub || ''; pts = rule.pts; }
+      else {
+        const spin = Math.abs(sn) * 180, dir = sn > 0 ? 'backside' : 'frontside';
+        if (fn === 0) name = (sn < 0 ? 'Frontside ' : '') + spin + ' Pop Shove-It';   // v0.8.4: always "Pop Shove-It"
+        else name = (sn ? spin + ' ' : '') + flipBase(fn);
+        sub = sn ? dir + ' ' + spin : '';
+        const f = cfg.fallbackPts;
+        pts = f.base + f.perFlip * Math.abs(fn) + f.perShove * Math.abs(sn);
+      }
+    }
+    return { name, sub, pts };
+  }
+
   /* m = { yawDeg, flipDeg, pitchDeg, tiltDeg, airMs, clipped }  (raw sensor-sign degrees)
    * returns { name, sub, flipN, shoveN, spinDeg, landing:'clean'|'sloppy'|'bail', points, ... } */
   function classify(m, cfg) {
@@ -39,25 +64,8 @@
                   flipDeg: flipSigned, shoveDeg: shoveSigned, tiltDeg: tilt, clipped: !!m.clipped };
 
     // name lookup
-    let name, sub = '', pts;
-    if (tumbling) {
-      const dir = F.n > 0 ? 1 : -1;                                         // + kickflip -> 360 Flip, - heelflip -> Laser Flip
-      const rTum = cfg.rules.find(r => r.flip === dir && r.shove === 2 * dir);
-      name = rTum.name; sub = 'tumbling roll: off-axis ' + Math.round(100 * m.tumbleFrac) + '% of the rotation'; pts = rTum.pts;
-    } else if (P.n !== 0) {
-      name = cfg.pitchRule.name; sub = cfg.pitchRule.sub; pts = cfg.pitchRule.pts;
-    } else {
-      const rule = cfg.rules.find(r => r.flip === F.n && r.shove === S.n);
-      if (rule) { name = rule.name; sub = rule.sub || ''; pts = rule.pts; }
-      else {
-        const spin = Math.abs(S.n) * 180, dir = S.n > 0 ? 'backside' : 'frontside';
-        if (F.n === 0) name = (S.n < 0 ? 'Frontside ' : '') + spin + ' Pop Shove-It';   // v0.8.4: always "Pop Shove-It"
-        else name = (S.n ? spin + ' ' : '') + flipBase(F.n);
-        sub = S.n ? dir + ' ' + spin : '';
-        const f = cfg.fallbackPts;
-        pts = f.base + f.perFlip * Math.abs(F.n) + f.perShove * Math.abs(S.n);
-      }
-    }
+    const nm = trickName(F.n, S.n, P.n, tumbling, m.tumbleFrac, cfg);
+    let name = nm.name, sub = nm.sub, pts = nm.pts;
 
     // v0.3: if the gravity check says the phone ended screen-up (tilt small), trust it over the integrated-rotation residual.
     // (Dillon's real kickflips ended screen-up, tilt 3-14 deg, but were called BAILED because the axis mix-up made the
@@ -85,5 +93,6 @@
 
   SG.classify = classify;
   SG.quantize = quantize;
-  if (typeof module !== 'undefined') module.exports = { classify, quantize };
+  SG.trickName = trickName;
+  if (typeof module !== 'undefined') module.exports = { classify, quantize, trickName };
 })(typeof window !== 'undefined' ? window : globalThis);
