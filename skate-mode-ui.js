@@ -568,7 +568,7 @@
       const badge = !sel ? '' : (N === 1 ? 'SELECTED' : (at + 1) + '/' + N);
       return '<li><button type="button" class="skbanner' + (sel ? ' sel' : '') + (a.match ? ' match' : '') + (k % 2 ? ' alt' : '') + '" data-id="' + a.id + '" aria-pressed="' + sel + '">' +
         '<span class="skbn">' + esc(up(a.name)) + '</span><span class="skbs">' + esc(stats) + '</span>' +
-        (a.capped ? '<span class="skcap" title="Landed ' + esc(up(a.original || '')) + '">' + esc(capPill()) + (a.original ? ' · LANDED ' + esc(up(a.original)) : '') + '</span>' : '') +
+        (a.capped ? '<span class="skcap" title="Landed ' + esc(up(a.original || '')) + '"><span class="skcapk">' + esc(capPill()) + '</span>' + (a.original ? '<span class="skcapo"> · LANDED ' + esc(up(a.original)) + '</span>' : '') + '</span>' : '') +  // v0.9.6: two nowrap parts so the cap note wraps between them, never mid trick name
         (a.match ? '<span class="skmatch">MATCH!</span>' : '') + (sel ? '<span class="sksel">' + badge + '</span>' : '') + '</button></li>';
     }).join('') + '</ul>';
   }

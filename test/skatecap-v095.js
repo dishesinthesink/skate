@@ -129,8 +129,9 @@ check('state built from that link has the capped challenge', st && st.challenge 
 
 console.log('== version / files ==');
 const html = rd('index.html');
-check('version is 0.9.5', SG.VERSION === '0.9.5');
-check('title / version tag / cache-busters are 0.9.5', /<title>[^<]*v0\.9\.5/.test(html) && /id="ver" class="ver">v0\.9\.5/.test(html) && [...html.matchAll(/\?v=([\d.]+)/g)].every(x => x[1] === '0.9.5'));
+const vnum = v => String(v).split('.').map(Number).reduce((a, b) => a * 1000 + b, 0);
+check('version is 0.9.5 or later', vnum(SG.VERSION) >= vnum('0.9.5'), SG.VERSION);
+check('title / version tag / cache-busters are 0.9.5 or later', /<title>[^<]*v(\d+\.\d+\.\d+)/.test(html) && vnum(html.match(/<title>[^<]*v(\d+\.\d+\.\d+)/)[1]) >= vnum('0.9.5') && /id="ver" class="ver">v(\d+\.\d+\.\d+)/.test(html) && vnum(html.match(/id="ver" class="ver">v(\d+\.\d+\.\d+)/)[1]) >= vnum('0.9.5') && [...html.matchAll(/\?v=([\d.]+)/g)].every(x => vnum(x[1]) >= vnum('0.9.5')));
 check('README documents v0.9.5', /## v0\.9\.5/.test(rd('README.md')));
 
 // ---- headless Chrome ----

@@ -470,6 +470,16 @@ Test: `test/stuckair-v0712.js`.
 - **Opening a link:** the S.K.A.T.E. overlay opens straight into the incoming turn with a recap banner, the scoreboard, difficulty badge, target tricks and `GET READY (3-2-1)`. The link is then removed from the address bar. An older turn of the same match, or a different match while one is in progress, asks `KEEP CURRENT MATCH` / `LOAD THE LINK` first.
 - Tests: `test/skatelink-v090.js`.
 
+## v0.9.6 - Street skate zine redesign (UI audit + taste pass)
+
+- **Audit (v0.9.5, 390x844):** soft rounded translucent "dark SaaS" cards everywhere; START was a white pill with blue text; category headers in the Trick Guide were small and grey; the bright blue 3D stage clashed with the charcoal overlays; Settings was a navy sheet with generic blue buttons while the Lab/Guide/S.K.A.T.E. overlays were charcoal; S.K.A.T.E. letter pips were faint; the amber cap note on landed banners wrapped mid trick name ("LANDED 1260 POP / SHOVE-IT").
+- **Look:** photocopied street skate zine / wheatpaste poster. Design tokens in `style.css` `:root` (ink `#0c0c0e` / `#141416`, concrete `#1c1c20`, newsprint `#f3ede0` / `#ebe2cf`, curb orange `#ff5a1f`, caution gold `#ffc229`, spray cyan `#35d4ff`, 2px ink rules, hard-offset `3px 3px 0 #000` shadows). Inline SVG Xerox grain + halftone dots, no network.
+- **Type:** bundled OFL fonts in `fonts/` (Bebas Neue display, Anton, Special Elite typewriter) with system condensed fallbacks; monospace tabular readouts, timers and `NN PTS` stamps.
+- **Screens:** torn-edge newsprint START strip, stencilled HUD / LAB stamp / S.K.A.T.E. stamp; Trick Guide newsprint index cards with stamped category headers and gold PTS stamps, caution-header HOW SCORING WORKS box, ink-framed 3D stage with halftone concrete backdrop; S.K.A.T.E. poster setup card with sharp segmented toggles, rubber-stamp cap rule, stamped letter pips, wheatpaste landed banners; Settings and Lab restyled to match.
+- **Cap note fix:** the cap note is split into two nowrap parts (`.skcapk` + `.skcapo`), so it wraps only between `CAPPED AT 3x / 1080 MAX` and `LANDED <trick>`; text unchanged.
+- Asphalt, wooden deck, LAB tag, notebook Trick Guide button, guide layout, multiplayer flow and caps are unchanged.
+- Tests: `test/zineredesign-v096.js`.
+
 ## v0.9.5 - S.K.A.T.E. multiplayer: 3× flip / 1080° spin cap
 
 - **Why:** in multiplayer, players were throwing the phone very high to reach huge rotations. S.K.A.T.E. and S.K.8. (Pass & Play and Send Link) now cap every landed trick at **3× flips / 1080° spins**. **Free Skate and the Lab stay uncapped.**

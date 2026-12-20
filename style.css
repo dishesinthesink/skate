@@ -560,3 +560,341 @@ html,body{overflow-x:hidden;max-width:100%;width:100%}
 /* v0.9.5: S.K.A.T.E. rotation cap (3x flips / 1080 deg spins) */
 .skcaprule{display:table;margin:12px auto 0;padding:5px 12px;border-radius:999px;background:rgba(255,176,59,.13);color:#ffc46b;font-size:11px;font-weight:900;letter-spacing:.12em;box-shadow:inset 0 0 0 1px rgba(255,176,59,.4);white-space:nowrap;max-width:100%}
 .skbanner .skcap{display:inline-block;margin-top:4px;padding:3px 8px;border-radius:8px;background:#ffb03b;color:#1a1208;font-size:11px;font-weight:900;letter-spacing:.06em;line-height:1.25;max-width:100%;overflow-wrap:anywhere}
+
+/* ==========================================================================
+   v0.9.6: STREET SKATE ZINE / GRITTY BOLD redesign (taste pass)
+   Photocopied skate zine + wheatpaste poster: ink black, raw concrete, newsprint cream,
+   curb safety orange, caution gold, spray cyan; 2px ink rules, hard-offset print shadows,
+   condensed uppercase display type, typewriter/mono readouts, torn-paper edges.
+   Appended as overrides only - every earlier rule (and every test that reads it) is untouched.
+   Fonts are bundled locally (fonts/, SIL OFL) so the offline PWA needs no network.
+   ========================================================================== */
+@font-face{font-family:"Zine Display";src:url("fonts/BebasNeue-Regular.woff2") format("woff2");font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:"Zine Tall";src:url("fonts/Anton-Regular.woff2") format("woff2");font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:"Zine Type";src:url("fonts/SpecialElite-Regular.woff2") format("woff2");font-weight:400;font-style:normal;font-display:swap}
+
+:root{
+  --zine-ink:#0c0c0e;
+  --zine-ink-2:#141416;
+  --zine-concrete:#1c1c20;
+  --zine-concrete-2:#26262b;
+  --zine-paper:#f3ede0;
+  --zine-paper-2:#ebe2cf;
+  --zine-orange:#ff5a1f;
+  --zine-gold:#ffc229;
+  --zine-cyan:#35d4ff;
+  --zine-purple:#c9a2ff;
+  --zine-red:#e0322a;
+  --zine-rule:2px solid #000;
+  --zine-shadow:3px 3px 0 #000;
+  --zine-shadow-sm:2px 2px 0 rgba(0,0,0,.9);
+  --zine-display:"Zine Display","Bebas Neue","Arial Narrow",Impact,"Haettenschweiler","Helvetica Neue Condensed",sans-serif;
+  --zine-tall:"Zine Tall",Impact,"Arial Black",sans-serif;
+  --zine-type:"Zine Type","Special Elite","Courier New",monospace;
+  --zine-mono:ui-monospace,"SF Mono",Menlo,Consolas,"Roboto Mono",monospace;
+  /* Xerox paper grain (inline SVG turbulence, no network) */
+  --zine-grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  /* halftone dot screen */
+  --zine-dots:radial-gradient(circle,rgba(0,0,0,.16) 1px,transparent 1.5px);
+  /* torn paper edge (top + bottom) */
+  --zine-torn:polygon(0 7%,2% 1%,6% 6%,10% 0,15% 5%,20% 1%,26% 6%,31% 0,37% 5%,43% 1%,49% 6%,55% 0,61% 5%,67% 1%,73% 6%,79% 0,85% 5%,91% 1%,96% 6%,100% 2%,100% 94%,97% 99%,92% 94%,87% 100%,81% 95%,76% 99%,70% 94%,64% 100%,58% 95%,52% 99%,46% 94%,40% 100%,34% 95%,28% 99%,22% 94%,16% 100%,10% 95%,5% 99%,0 94%);
+}
+html,body{background:var(--zine-ink)}
+body{font-family:"Helvetica Neue",Helvetica,Arial,sans-serif}
+
+/* ---------- Home / Free Skate: zine HUD ---------- */
+header .stat span{font-family:var(--zine-display);font-weight:400;font-size:1.32em;letter-spacing:.02em;line-height:.9;
+  text-shadow:2px 2px 0 #000,0 0 14px rgba(0,0,0,.6)}
+header .stat small{font-family:var(--zine-type);font-weight:400;letter-spacing:.14em;opacity:.85;margin-top:2px}
+.ver{font-family:var(--zine-mono);font-weight:700;letter-spacing:.04em;opacity:.8}
+#gear{background:var(--zine-ink-2);border:2px solid #000;border-radius:3px;box-shadow:var(--zine-shadow-sm);color:var(--zine-paper)}
+.labtag span{border-radius:2px;background:rgba(0,0,0,.62);border:1px solid rgba(255,122,26,.7);color:var(--zine-orange);
+  font-family:var(--zine-display);font-weight:400;font-size:15px;letter-spacing:.16em;box-shadow:2px 2px 0 #000;transform:translate(-50%,-50%) rotate(-3deg)}
+.guidetag .guidelbl{font-family:var(--zine-display);font-weight:400;font-size:11px;letter-spacing:.1em}
+
+/* second row: stencilled board toggle + S.K.A.T.E. stamp */
+.boardtoggle .lbl{font-family:var(--zine-display);font-weight:400;font-size:15px;letter-spacing:.14em;text-shadow:2px 2px 0 #000}
+.boardtoggle .sw{border-radius:3px;border:2px solid #000;background:rgba(0,0,0,.6);box-shadow:var(--zine-shadow-sm)}
+.boardtoggle .sw::after{border-radius:1px;background:var(--zine-paper);top:1px;left:1px}
+.boardtoggle[aria-pressed="true"] .sw{background:var(--zine-orange);border-color:#000}
+.boardtoggle[aria-pressed="true"] .sw::after{transform:translateX(18px)}
+.skatebtn span{border-radius:2px;background:var(--zine-orange);color:var(--zine-ink);border:2px solid #000;height:32px;
+  font-family:var(--zine-display);font-weight:400;font-size:18px;letter-spacing:.12em;box-shadow:var(--zine-shadow);transform:rotate(-1.5deg)}
+.skatebtn:active span{transform:rotate(-1.5deg) translate(2px,2px);box-shadow:1px 1px 0 #000}
+
+/* stage type: poster trick name */
+.trick{font-family:var(--zine-display);font-weight:400;letter-spacing:.01em;line-height:.86;
+  -webkit-text-stroke:1.5px #000;paint-order:stroke fill;
+  text-shadow:4px 4px 0 #000,7px 7px 0 rgba(255,90,31,.85)}
+.sub{font-family:var(--zine-display);font-weight:400;font-size:22px;letter-spacing:.12em;text-shadow:2px 2px 0 #000}
+.nose{color:var(--zine-cyan);text-shadow:2px 2px 0 #000,0 0 14px rgba(53,212,255,.6)}
+.msg{font-family:var(--zine-type);font-size:16px;letter-spacing:.04em;text-shadow:2px 2px 0 #000}
+
+/* START: wheatpaste poster strip with torn edges */
+.start{position:relative;border:0;border-radius:0;padding:20px 18px 22px;color:var(--zine-ink);
+  font-family:var(--zine-display);font-weight:400;font-size:40px;letter-spacing:.14em;line-height:1;
+  background-color:var(--zine-paper);
+  background-image:var(--zine-grain),linear-gradient(180deg,var(--zine-paper),var(--zine-paper-2));
+  background-blend-mode:multiply,normal;
+  clip-path:polygon(0 9%,3% 1%,12% 7%,22% 0,33% 6%,45% 1%,57% 7%,68% 0,80% 6%,90% 1%,100% 8%,99% 92%,96% 100%,84% 94%,72% 100%,60% 93%,48% 100%,36% 94%,24% 100%,12% 93%,2% 100%);
+  filter:drop-shadow(4px 5px 0 #000) drop-shadow(7px 8px 0 rgba(255,90,31,.9))}
+.start:active{transform:translate(2px,3px);filter:drop-shadow(2px 2px 0 #000) drop-shadow(4px 4px 0 rgba(255,90,31,.9))}
+.history li{border-radius:2px;background:rgba(12,12,14,.78);border:1px solid rgba(243,237,224,.35);color:var(--zine-paper);
+  font-family:var(--zine-display);font-weight:400;font-size:14px;letter-spacing:.1em;box-shadow:2px 2px 0 #000}
+.history li.bail{background:rgba(140,20,20,.85);border-color:#000}
+
+/* ---------- Overlays: concrete + Xerox grain ---------- */
+.lab,.guide,.skatemode{color:var(--zine-paper);background-color:var(--zine-ink-2);
+  background-image:var(--zine-grain),radial-gradient(ellipse 120% 70% at 50% 0%,rgba(255,255,255,.05),rgba(255,255,255,0) 60%),linear-gradient(180deg,var(--zine-concrete),var(--zine-ink));
+  background-blend-mode:overlay,normal,normal}
+.stickyhead{background-color:rgba(12,12,14,.95);background-image:var(--zine-grain);background-blend-mode:overlay;
+  box-shadow:0 3px 0 #000,0 4px 0 var(--zine-orange)}
+.labtitle{font-family:var(--zine-display);font-weight:400;font-size:30px;letter-spacing:.1em;text-transform:uppercase;line-height:1}
+.labhead button,.guide .labhead button,.skatemode .labhead button{border-radius:2px;background:var(--zine-concrete-2);border:2px solid #000;color:var(--zine-paper);
+  font-family:var(--zine-display);font-weight:400;font-size:18px;letter-spacing:.08em;box-shadow:var(--zine-shadow-sm)}
+.skhead .labtitle{color:var(--zine-orange);letter-spacing:.16em;text-shadow:2px 2px 0 #000}
+.skhead button.sknew{background:var(--zine-paper);color:var(--zine-ink);font-size:16px}
+
+/* ---------- Trick Guide list: zine trick index ---------- */
+.guidegrid .gh{display:flex;align-items:center;gap:10px;font-family:var(--zine-display);font-weight:400;font-size:24px;letter-spacing:.14em;
+  color:var(--zine-ink);opacity:1;margin:16px 2px 4px}
+.guidegrid .gh::before{content:"";flex:none;width:10px;height:10px;background:var(--zine-orange);border:2px solid #000;transform:rotate(45deg)}
+.guidegrid .gh{color:var(--zine-paper);text-shadow:2px 2px 0 #000}
+.guidegrid .gh::after{content:"";flex:1;height:0;border-top:2px dashed rgba(243,237,224,.45)}
+.guidegrid .gcard{border-radius:2px;color:var(--zine-ink);border:var(--zine-rule);
+  background-color:var(--zine-paper);background-image:var(--zine-grain),var(--zine-dots),linear-gradient(180deg,var(--zine-paper),var(--zine-paper-2));
+  background-size:auto,6px 6px,auto;background-blend-mode:multiply,multiply,normal;
+  box-shadow:var(--zine-shadow);padding:10px 12px 9px}
+.guidegrid .gcard:nth-of-type(even){background-color:var(--zine-paper-2)}
+.gcard:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #000}
+.gcard .gn{font-family:var(--zine-display);font-weight:400;font-size:25px;letter-spacing:.04em;text-transform:uppercase;line-height:1}
+.gcard .gn em{font-family:var(--zine-type);font-size:11px;opacity:.75}
+.gcard .gb{color:#2a2622;opacity:1;font-size:13px;line-height:1.3}
+.gcard .gd{color:var(--zine-ink)}.gcard .gd .off{color:rgba(0,0,0,.2)}
+.gcard .gd small{color:var(--zine-ink);opacity:.8;font-family:var(--zine-type);font-weight:400;letter-spacing:.02em}
+.gcard .gr span,.gr span{border-radius:2px;background:var(--zine-ink);color:var(--zine-paper);font-family:var(--zine-mono);font-weight:700;letter-spacing:.02em;padding:3px 6px}
+.gr .bf{color:#ffb067}.gr .bs{color:var(--zine-cyan)}.gr .bn{color:var(--zine-paper);opacity:.85}
+.gr .bp{color:var(--zine-purple);box-shadow:none}
+.gcard .gpts,.gptsbig{border-radius:2px;color:var(--zine-ink);background:var(--zine-gold);border:2px solid #000;box-shadow:var(--zine-shadow-sm);
+  font-family:var(--zine-mono);font-weight:700;transform:rotate(-2deg)}
+.gcard .gpts{font-size:15px;padding:4px 8px}
+.gcard .gpts small,.gptsbig small{font-family:var(--zine-display);font-weight:400;font-size:13px;letter-spacing:.1em;opacity:.85}
+/* HOW SCORING WORKS: caution-tape / wheatpaste callout */
+.gscore{border-radius:2px;border:var(--zine-rule);color:var(--zine-ink);padding:0 12px 11px;overflow:hidden;
+  background-color:var(--zine-paper);background-image:var(--zine-grain),linear-gradient(180deg,var(--zine-paper),var(--zine-paper-2));background-blend-mode:multiply,normal;
+  box-shadow:4px 4px 0 #000;font-size:13px}
+.gscore b{display:block;margin:0 -12px 8px;padding:6px 12px;color:var(--zine-gold);background:var(--zine-ink);
+  font-family:var(--zine-display);font-weight:400;font-size:20px;letter-spacing:.14em}
+
+/* ---------- Trick Guide 3D detail ---------- */
+.gtop button{border-radius:2px;background:var(--zine-paper);color:var(--zine-ink);border:2px solid #000;box-shadow:var(--zine-shadow-sm);font-family:var(--zine-display);font-weight:400}
+.gname{font-family:var(--zine-display);font-weight:400;font-size:38px;letter-spacing:.06em;line-height:.95;text-shadow:3px 3px 0 #000}
+.gdiff{color:var(--zine-gold)}.gdiff .off{color:rgba(243,237,224,.22)}.gdiff small{color:var(--zine-paper);font-family:var(--zine-type);font-weight:400}
+.gblurb{font-size:14.5px}
+.gptsbig{padding:5px 14px}.gptsbig b{font-family:var(--zine-mono);font-weight:700;font-size:21px}
+.gscorenote{font-family:var(--zine-type);opacity:.85}
+.gstage{border-radius:2px;border:3px solid #000;box-shadow:4px 4px 0 #000,4px 4px 0 3px var(--zine-orange);
+  background-color:#16161a;
+  background-image:var(--zine-grain),radial-gradient(circle,rgba(243,237,224,.09) 1.2px,transparent 1.7px),radial-gradient(ellipse 90% 70% at 50% 40%,#2b2b31 0,#1a1a1e 60%,#0e0e10 100%);
+  background-size:auto,9px 9px,auto;background-blend-mode:overlay,normal,normal;margin:4px 4px 8px 0}
+.gfloor{background:repeating-linear-gradient(0deg,rgba(243,237,224,.13) 0 2px,transparent 2px 38px),repeating-linear-gradient(90deg,rgba(243,237,224,.13) 0 2px,transparent 2px 38px)}
+.gshadow{background:radial-gradient(circle,rgba(0,0,0,.8),transparent 68%)}
+.gphase{border-radius:2px;border:2px solid #000;background:var(--zine-paper);color:var(--zine-ink);font-family:var(--zine-display);font-weight:400;font-size:19px;letter-spacing:.14em;
+  box-shadow:var(--zine-shadow-sm);transform:rotate(-2deg)}
+.gphase.air{background:var(--zine-orange);color:var(--zine-ink)}.gphase.settle{background:#4fd67a;color:var(--zine-ink)}
+.gc{border-radius:2px;background:rgba(12,12,14,.86);border:2px solid #000;box-shadow:var(--zine-shadow-sm)}
+.gc small{font-family:var(--zine-type);font-weight:400;color:var(--zine-paper)}
+.gc b{font-family:var(--zine-mono);font-variant-numeric:tabular-nums}
+.gc.flip b{color:#ffb067}.gc.spin b{color:var(--zine-cyan)}.gc.pitch b{color:var(--zine-purple)}
+.gprog{background:rgba(0,0,0,.6)}.gprog i{background:var(--zine-orange)}
+.gctl button{border-radius:2px;border:2px solid #000;background:var(--zine-cyan);color:var(--zine-ink);box-shadow:var(--zine-shadow);
+  font-family:var(--zine-display);font-weight:400;font-size:22px;letter-spacing:.1em}
+.gctl button.big{background:var(--zine-orange);color:var(--zine-ink)}.gctl button.on{background:#4fd67a}
+.gctl button:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #000}
+.ghint{font-family:var(--zine-type);opacity:.85}
+.guide .card.ghow,.ghow{border-radius:2px;border:var(--zine-rule);background:var(--zine-concrete);color:var(--zine-paper);box-shadow:var(--zine-shadow)}
+
+/* ---------- Settings sheet + Lab ---------- */
+.debug{background-color:rgba(12,12,14,.97);background-image:var(--zine-grain);background-blend-mode:overlay;border-radius:0;border-top:3px solid #000;
+  box-shadow:0 -3px 0 var(--zine-orange),0 -14px 30px rgba(0,0,0,.6);color:var(--zine-paper)}
+.debug b{font-family:var(--zine-display);font-weight:400;font-size:18px;letter-spacing:.1em;text-transform:uppercase}
+.debug button,.debug select{border-radius:2px;border:2px solid #000;background:var(--zine-cyan);color:var(--zine-ink);font-weight:800;box-shadow:var(--zine-shadow-sm)}
+.debug canvas{background:#0a0a0c;border:2px solid #000;border-radius:2px}
+.flatcal{border-radius:2px;border:var(--zine-rule);background:var(--zine-concrete);box-shadow:var(--zine-shadow)}
+.boardset{border-radius:2px;border:var(--zine-rule);background:var(--zine-concrete);box-shadow:var(--zine-shadow)}
+.fc-status{color:var(--zine-cyan);font-family:var(--zine-type);font-weight:400}
+.debug .fc-btn{background:var(--zine-gold);color:var(--zine-ink)}
+.debug .fc-link{color:var(--zine-paper)}
+.fc-flow{border-radius:2px;border:2px dashed rgba(243,237,224,.35)}
+.fc-count{font-family:var(--zine-display);font-weight:400;color:var(--zine-gold)}
+.debug .boardtoggle.inset .lbl{font-size:14px}
+.lab .card{border-radius:2px;border:var(--zine-rule);background:var(--zine-concrete);box-shadow:var(--zine-shadow)}
+.lab .card .h{font-family:var(--zine-display);font-weight:400;font-size:18px;letter-spacing:.12em;opacity:1;color:var(--zine-gold)}
+.labmsg{border-radius:2px;border:2px dashed rgba(243,237,224,.35);background:rgba(0,0,0,.35);font-family:var(--zine-type)}
+.lab button,.lab select{border-radius:2px;border:2px solid #000;background:var(--zine-cyan);color:var(--zine-ink);font-weight:800;box-shadow:var(--zine-shadow-sm)}
+.lab button.big{background:var(--zine-orange);color:var(--zine-ink);font-family:var(--zine-display);font-weight:400;font-size:22px;letter-spacing:.1em}
+.lab .labguide{background:var(--zine-cyan)!important;color:var(--zine-ink)!important;font-family:var(--zine-display);font-weight:400;font-size:18px;letter-spacing:.08em}
+.lab .intent{background:#2a1c12;border:2px solid var(--zine-orange)}
+.intentlbl{font-family:var(--zine-display);font-weight:400;font-size:24px;letter-spacing:.1em;color:var(--zine-orange)}
+.lab select.intentsel{background:var(--zine-paper);color:var(--zine-ink);border-radius:2px}
+.lab button.sessclear{background:var(--zine-red);color:#fff}
+.dots span{border-radius:2px;border:2px solid #000}
+.bar{border-radius:2px;border:1px solid #000}.bar i{border-radius:0}
+.verdict .vt,.verdict .vbig{font-family:var(--zine-display);font-weight:400;letter-spacing:.06em}
+.upload{border-radius:2px;border:2px solid #000}
+.foot{font-family:var(--zine-mono)}
+
+/* ---------- S.K.A.T.E. / S.K.8.: poster setup card, stamps, wheatpaste banners ---------- */
+.skcard{border-radius:2px;border:var(--zine-rule);background-color:var(--zine-concrete);background-image:var(--zine-grain);background-blend-mode:overlay;
+  box-shadow:4px 4px 0 #000}
+.skh{font-family:var(--zine-display);font-weight:400;font-size:18px;letter-spacing:.16em;color:var(--zine-cyan)}
+.sklbl{font-family:var(--zine-display);font-weight:400;font-size:17px;letter-spacing:.14em;opacity:.95;color:var(--zine-paper)}
+.skp{font-size:15px}
+/* segmented toggles: sharp ink boxes, selected = stamped colour block */
+.skplay,.skdiff,.sklen{border-radius:2px;background:var(--zine-ink);border:2px solid #000;padding:4px;gap:4px}
+.skplaybtn,.skdiffbtn,.sklenbtn{border-radius:1px;border:2px solid transparent;font-family:var(--zine-display);font-weight:400}
+.skplaybtn b,.skdiffbtn b,.sklenbtn b{font-family:var(--zine-display);font-weight:400;font-size:21px;letter-spacing:.1em}
+.skplaybtn small,.skdiffbtn small,.sklenbtn small{font-family:var(--zine-type);font-weight:400;font-size:11px}
+.skplaybtn.on{background:var(--zine-cyan);color:var(--zine-ink);border-color:#000;box-shadow:var(--zine-shadow-sm)}
+.skdiffbtn.on{background:var(--zine-orange);color:var(--zine-ink);border-color:#000;box-shadow:var(--zine-shadow-sm)}
+.sklenbtn.on{background:var(--zine-gold);color:var(--zine-ink);border-color:#000;box-shadow:var(--zine-shadow-sm)}
+.skdiffdesc{font-family:var(--zine-type);font-weight:400;opacity:.85}
+/* name chips: newsprint slips */
+.sknamechip{border-radius:1px;border:2px solid #000;background-color:var(--zine-paper);background-image:var(--zine-grain);background-blend-mode:multiply;
+  box-shadow:var(--zine-shadow-sm);transform:rotate(-.8deg)}
+.sknames .sknamechip:nth-child(3),.sknames .sknamechip:last-child{transform:rotate(.8deg)}
+.sknamechip small{font-family:var(--zine-type);font-weight:400;letter-spacing:.08em;opacity:.7}
+.sknamechip b{font-family:var(--zine-display);font-weight:400;font-size:25px;letter-spacing:.05em}
+.skinput{border-radius:2px;border:2px solid #000;background:var(--zine-paper);color:var(--zine-ink)}
+/* buttons */
+.skbtn{border-radius:2px;border:2px solid #000;background:var(--zine-concrete-2);color:var(--zine-paper);box-shadow:var(--zine-shadow);
+  font-family:var(--zine-display);font-weight:400;font-size:22px;letter-spacing:.12em}
+.skbtn.big{font-size:28px}
+.skbtn.primary{background:var(--zine-orange);color:var(--zine-ink)}
+.skbtn.warn{background:var(--zine-gold);color:var(--zine-ink)}
+.skbtn.ghost{background:var(--zine-paper-2);color:var(--zine-ink);box-shadow:var(--zine-shadow)}
+.skbtn:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #000}
+.skbtn.sklocal{font-size:18px}
+.sknote{border-radius:2px;border:2px solid #000}
+/* cap rule: rubber stamp */
+.skcaprule{border-radius:1px;padding:4px 12px;background:transparent;color:var(--zine-gold);border:2px solid var(--zine-gold);
+  font-family:var(--zine-type);font-weight:400;font-size:12px;letter-spacing:.1em;box-shadow:none;transform:rotate(-1.2deg);
+  outline:1px dashed rgba(255,194,41,.55);outline-offset:-5px}
+/* scoreboard: stamped player cards + letter pips */
+.skpl{border-radius:2px;border:2px solid #000;background-color:var(--zine-concrete);background-image:var(--zine-grain);background-blend-mode:overlay;
+  box-shadow:var(--zine-shadow);border-top:4px solid #000}
+.skpl.turn{background-color:#2e1d13;box-shadow:var(--zine-shadow),inset 0 0 0 2px var(--zine-orange);border-color:#000}
+.sknm{font-family:var(--zine-display);font-weight:400;font-size:22px;letter-spacing:.06em}
+.skrole{font-family:var(--zine-type);font-weight:400;color:var(--zine-cyan)}
+.skpips b{font-family:var(--zine-display);font-weight:400;font-size:1.15em;color:rgba(243,237,224,.28)}
+.skpips b.on{color:var(--zine-red);text-shadow:1px 1px 0 #000}
+.skturnlbl{font-family:var(--zine-type);font-weight:400;color:var(--zine-orange)}
+.skvs{font-family:var(--zine-display);font-weight:400;font-size:16px}
+.skdiffbadge{border-radius:1px;background:var(--zine-ink);color:var(--zine-cyan);border:2px solid var(--zine-cyan);box-shadow:var(--zine-shadow-sm);
+  font-family:var(--zine-type);font-weight:400;font-size:11px}
+/* ready / target */
+.skwho{font-family:var(--zine-display);font-weight:400;font-size:40px;letter-spacing:.05em;text-shadow:3px 3px 0 #000}
+.skwhoset{font-size:34px}
+.sksetlbl{font-family:var(--zine-display);font-weight:400;font-size:26px;color:var(--zine-cyan)}
+.sktarget,.skrecap,.skrecrole .skt{border-radius:0;border:2px solid #000;background-color:var(--zine-paper);background-image:var(--zine-grain);background-blend-mode:multiply;
+  box-shadow:4px 4px 0 #000;clip-path:var(--zine-torn);padding-top:14px;padding-bottom:14px}
+.sktarget b,.skrecrole .skt{font-family:var(--zine-display);font-weight:400;letter-spacing:.04em}
+.sktarget b{font-size:38px}
+.sktarget small{font-family:var(--zine-type);font-weight:400}
+.sktargets{border-radius:2px;border:2px dashed rgba(243,237,224,.35);background:rgba(0,0,0,.4);box-shadow:none}
+.sktargets small{font-family:var(--zine-type);font-weight:400;color:var(--zine-cyan)}
+.skchip{border-radius:1px;border:2px solid #000;background:var(--zine-paper);box-shadow:var(--zine-shadow-sm);font-family:var(--zine-display);font-weight:400;font-size:20px;letter-spacing:.05em}
+.skchip.done{background:#b9f5c9;box-shadow:inset 0 0 0 2px #1faa55,2px 2px 0 #000}
+/* countdown / recording */
+.skcount{font-family:var(--zine-display);font-weight:400;color:var(--zine-orange);text-shadow:6px 6px 0 #000}
+.skcountrole{font-family:var(--zine-display);font-weight:400;font-size:24px;letter-spacing:.12em;color:var(--zine-cyan)}
+.skcountprompt,.skrecrole{font-family:var(--zine-display);font-weight:400;font-size:24px;letter-spacing:.08em}
+.skgo{font-family:var(--zine-display);font-weight:400;text-shadow:8px 8px 0 #000,0 0 40px rgba(0,0,0,.8)}
+.sktimer{border-radius:2px;border:2px solid #000;background:var(--zine-ink);box-shadow:var(--zine-shadow-sm)}
+.sktl{font-family:var(--zine-type);font-weight:400}
+.sktv{font-family:var(--zine-mono);font-weight:700;color:var(--zine-cyan)}
+.skbar,.skbar i{border-radius:0}
+.skbar i{background:linear-gradient(90deg,var(--zine-orange),var(--zine-gold))}
+.sktimesup,.sktoast{border-radius:2px;border:2px solid #000}
+.sklistlbl{font-family:var(--zine-display);font-weight:400;font-size:17px;letter-spacing:.14em}
+.skempty{border-radius:2px;border-color:rgba(243,237,224,.35);font-family:var(--zine-type);font-weight:400}
+/* landed trick banners: wheatpaste with torn edges + ink outline via drop-shadow */
+.skbanner{color:var(--zine-ink);background-color:var(--zine-paper);
+  background-image:var(--zine-grain),linear-gradient(180deg,var(--zine-paper),var(--zine-paper-2));background-blend-mode:multiply,normal;
+  box-shadow:none;filter:drop-shadow(3px 4px 0 #000);clip-path:var(--zine-torn);padding:15px 16px 15px 18px}
+.skbanner.alt{background-color:var(--zine-paper-2)}
+.skbanner .skbn{font-family:var(--zine-display);font-weight:400;font-size:31px;letter-spacing:.04em;line-height:.98}
+.skbanner .skbs{font-family:var(--zine-type);font-weight:400;opacity:.75}
+.skbanner.match{background-color:#c4f5cf;background-image:var(--zine-grain),linear-gradient(180deg,#c4f5cf,#aeeabe);box-shadow:none;filter:drop-shadow(3px 4px 0 #000)}
+.skbanner.sel{background-color:#ffd9b8;background-image:var(--zine-grain),linear-gradient(180deg,#ffe0c4,#ffd0a6);box-shadow:none;
+  filter:drop-shadow(0 0 0 var(--zine-orange)) drop-shadow(3px 4px 0 #000);outline:none}
+.skbanner.sel .skbn{text-decoration:underline;text-decoration-thickness:3px;text-decoration-color:var(--zine-orange)}
+.skbanner .skmatch{border-radius:1px;border:2px solid #000;background:#1faa55;font-family:var(--zine-display);font-weight:400;font-size:16px;letter-spacing:.1em;box-shadow:2px 2px 0 #000}
+.skbanner .sksel{border-radius:1px;border:2px solid #000;background:var(--zine-orange);font-family:var(--zine-display);font-weight:400;font-size:14px;letter-spacing:.1em}
+/* v0.9.6: cap note - tighter amber stamp; the two halves never break mid trick name (wrap only between them) */
+.skbanner .skcap{display:inline-flex;flex-wrap:wrap;align-items:center;gap:0 4px;margin-top:5px;padding:2px 7px;border-radius:1px;
+  background:var(--zine-gold);color:var(--zine-ink);border:2px solid #000;box-shadow:2px 2px 0 rgba(0,0,0,.85);
+  font-family:var(--zine-type);font-weight:400;font-size:11px;letter-spacing:.01em;line-height:1.35;max-width:100%;overflow-wrap:normal;transform:rotate(-.6deg)}
+.skbanner .skcap .skcapk,.skbanner .skcap .skcapo{white-space:nowrap}
+.skactions{background:linear-gradient(180deg,rgba(12,12,14,0),rgba(12,12,14,.97) 30%)}
+.skhint{font-family:var(--zine-type);font-weight:400;opacity:.8}
+/* results / victory */
+.skrtitle{font-family:var(--zine-display);font-weight:400;font-size:40px;letter-spacing:.05em;text-shadow:3px 3px 0 #000}
+.skresult.ok .skrtitle{color:#5fff9a}.skresult.bad .skrtitle{color:#ff8a75}.skresult.set .skrtitle{color:var(--zine-orange)}
+.skletter{color:var(--zine-red)}
+.skvictory .skrtitle{color:var(--zine-gold)}
+/* handoff / notices */
+.skhandoff{box-shadow:4px 4px 0 #000,inset 0 0 0 2px var(--zine-orange)}
+.skhandoff .skh{color:var(--zine-orange)}
+.sknotice{border-radius:0;border:2px solid #000;background-color:var(--zine-paper);background-image:var(--zine-grain);background-blend-mode:multiply;
+  box-shadow:4px 4px 0 #000;clip-path:var(--zine-torn);padding-top:16px;padding-bottom:16px}
+.sknotice small{font-family:var(--zine-type);font-weight:400}
+.sknotice b{font-family:var(--zine-display);font-weight:400;font-size:25px;letter-spacing:.04em}
+.sknotice.ok{background-color:#c4f5cf}.sknotice.bad{background-color:#ffd2c9}.sknotice.win{background-color:#ffe49a}
+.skprompt{border-radius:2px;border:2px solid var(--zine-gold);background:rgba(255,194,41,.12);box-shadow:var(--zine-shadow-sm)}
+.skprompt.bad{border-color:#ff7864;background:rgba(190,60,40,.3);box-shadow:var(--zine-shadow-sm)}
+.skcopymsg{font-family:var(--zine-type);font-weight:400}
+.skor{font-family:var(--zine-type);font-weight:400}
+/* games list */
+.skgtitle b{font-family:var(--zine-display);font-weight:400;font-size:30px;letter-spacing:.12em;color:var(--zine-orange);text-shadow:2px 2px 0 #000}
+.skgtitle small{font-family:var(--zine-type);font-weight:400}
+.skgame{border-radius:2px;border:2px solid #000;background-color:var(--zine-concrete);background-image:var(--zine-grain);background-blend-mode:overlay;box-shadow:var(--zine-shadow)}
+.skgame.current{background-color:#2e1d13;box-shadow:var(--zine-shadow),inset 0 0 0 2px var(--zine-orange)}
+.skgnm{font-family:var(--zine-display);font-weight:400;font-size:22px;letter-spacing:.05em}
+.skgtag{border-radius:1px;font-family:var(--zine-type);font-weight:400;font-size:11px;background:rgba(243,237,224,.12)}
+.skgtag.diff{background:var(--zine-paper);color:var(--zine-ink);border:1px solid #000}
+.skgtag.mode{color:var(--zine-cyan);box-shadow:inset 0 0 0 1px var(--zine-cyan)}
+.skgtag.cur{background:var(--zine-orange);color:var(--zine-ink)}
+.skgtag.sk8tag{background:var(--zine-cyan);color:var(--zine-ink)}
+.skgstatus{border-radius:1px;font-family:var(--zine-display);font-weight:400;font-size:17px;letter-spacing:.08em}
+.skgstatus.turn{color:var(--zine-orange)}
+.skgstatus.share{background:#5fff9a;color:#06301a}
+.skgmeta{font-family:var(--zine-type);font-weight:400}
+.skgrm{border-radius:2px;border:2px solid #000;background:var(--zine-concrete-2);box-shadow:var(--zine-shadow-sm)}
+.skgrm.ask{border-radius:2px}
+.skgrm.ask button{border-radius:2px;border:2px solid #000}
+@media (max-height:700px){
+  .skbanner .skbn{font-size:27px}
+}
+@media (max-width:360px){
+  .skbanner .skcap{font-size:10px}
+  .start{font-size:36px}
+}
+/* v0.9.6 fixes after visual review */
+.boardtoggle .sw{border-radius:2px}
+.boardtoggle .sw::after{width:16px;height:16px;top:2px;left:2px;border-radius:1px}
+.boardtoggle[aria-pressed="true"] .sw::after{transform:translateX(20px)}
+.debug .boardtoggle.inset{color:var(--zine-paper)}
+.skpips b{color:rgba(243,237,224,.62)}
+.skpips i{color:rgba(243,237,224,.35)}
+.skpips b.on{color:#ff4a32}
+.gscore .gextra{color:#2a2622}
+.debug .fc-link{display:inline-flex;align-items:center;min-height:40px;padding:6px 8px}
+/* v0.9.6: Settings controls get comfortable 40px touch targets */
+.debug button,.debug select{min-height:40px}
+.debug .row label{display:inline-flex;align-items:center;min-height:40px}
+.debug input[type=checkbox]{width:20px;height:20px}
+/* v0.9.6: keep the Trick Guide index compact - 6+ cards on one 844px phone screen */
+.guidegrid .gh{margin:11px 2px 1px;font-size:22px}
+.guidegrid .gcard{padding:8px 12px 7px;gap:3px 10px}
+.gcard .gn{line-height:.98}
