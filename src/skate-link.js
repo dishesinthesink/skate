@@ -28,6 +28,9 @@
   const DIFF_NAME = { e: 'easy', m: 'medium', h: 'hard' };
   const NEED = { e: 1, m: 2, h: 3 };
   const LETTERS = ['S', 'K', 'A', 'T', 'E'];
+  // v0.9.2: game length. Encoded as m: 'sk8' for the short 3-letter S.K.8. game; omitted for full S.K.A.T.E. so v0.9.0/v0.9.1 links stay identical.
+  const WORD_LETTERS = { skate: ['S', 'K', 'A', 'T', 'E'], sk8: ['S', 'K', '8'] };
+  const wordLetters = w => WORD_LETTERS[w] || WORD_LETTERS.skate;
   const ACTIONS = ['set', 'match_ok', 'match_fail', 'set_fail', 'win'];
   const ID_ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789';
   const MAX_TOKEN = 4000;
@@ -106,6 +109,7 @@
       r: over ? 'over' : s.role };
     if (!over && s.role === 'match') p.c = encList(challengeOf(s));
     if (over) p.w = s.winner;
+    if (s.word === 'sk8') p.m = 'sk8';   // v0.9.2
     if (last) p.last = packLast(last);
     if (over && Array.isArray(s.log) && s.log.length) p.g = s.log.slice(-40).map(packLog);
     return p;
@@ -177,22 +181,24 @@
     if (!isInt(p.t, 0, 100000)) return fail('bad turn number');
     if (!DIFF_NAME[p.d]) return fail('bad difficulty');
     if (!Array.isArray(p.p) || p.p.length !== 2 || !p.p.every(x => typeof x === 'string')) return fail('bad player names');
-    if (!Array.isArray(p.l) || p.l.length !== 2 || !p.l.every(x => isInt(x, 0, 5))) return fail('bad letters');
+    if (p.m != null && p.m !== 'sk8' && p.m !== 'skate') return fail('bad game length');
+    const word = p.m === 'sk8' ? 'sk8' : 'skate', WL = wordLetters(word), MAXL = WL.length;
+    if (!Array.isArray(p.l) || p.l.length !== 2 || !p.l.every(x => isInt(x, 0, MAXL))) return fail('bad letters');
     if (!isIdx(p.s) || !isIdx(p.a)) return fail('bad player index');
     if (['set', 'match', 'over'].indexOf(p.r) < 0) return fail('bad role');
     const N = NEED[p.d];
     const out = { v: SCHEMA, id: p.id, t: p.t, difficulty: DIFF_NAME[p.d], players: [cleanName(p.p[0]) || 'Player 1', cleanName(p.p[1]) || 'Player 2'],
-      letters: [p.l[0], p.l[1]], setter: p.s, active: p.a, role: p.r, challenge: [], winner: null, last: null, log: [] };
+      letters: [p.l[0], p.l[1]], word, setter: p.s, active: p.a, role: p.r, challenge: [], winner: null, last: null, log: [] };
     if (p.r === 'match') {
       out.challenge = decList(p.c, 3);
       if (!out.challenge || out.challenge.length !== N) return fail('bad challenge');
       if (p.a === p.s) return fail('bad turn');
     } else if (p.c != null && !(Array.isArray(p.c) && p.c.length === 0)) return fail('bad challenge');
     if (p.r === 'set' && p.a !== p.s) return fail('bad turn');
-    const full = p.l[0] === 5 || p.l[1] === 5;
+    const full = p.l[0] === MAXL || p.l[1] === MAXL;
     if (p.r === 'over') {
       if (!isIdx(p.w)) return fail('bad winner');
-      if (p.l[1 - p.w] !== 5 || p.l[p.w] === 5) return fail('bad letters');
+      if (p.l[1 - p.w] !== MAXL || p.l[p.w] === MAXL) return fail('bad letters');
       out.winner = p.w;
     } else if (full) return fail('bad letters');
     if (p.last != null) {
@@ -201,7 +207,7 @@
       const last = { who: L.w, action: L.a, tricks: [], submitted: [], letter: null, landed: null };
       if (L.k != null) { last.tricks = decList(L.k, 3); if (!last.tricks) return fail('bad summary'); }
       if (L.x != null) { last.submitted = decList(L.x, 3); if (!last.submitted) return fail('bad summary'); }
-      if (L.L != null) { if (LETTERS.indexOf(L.L) < 0) return fail('bad summary'); last.letter = L.L; }
+      if (L.L != null) { if (WL.indexOf(L.L) < 0) return fail('bad summary'); last.letter = L.L; }
       if (L.n != null) { if (!isInt(L.n, 0, 50)) return fail('bad summary'); last.landed = L.n; }
       out.last = last;
     }
@@ -212,7 +218,7 @@
         const tricks = decList(row[2] || [], 3); if (!tricks) return fail('bad log');
         const e = { type: LOG_NAMES[row[0]], by: row[1], tricks, trick: tricks.join(' · ') };
         if (e.type === 'letter') {
-          e.letter = LETTERS.indexOf(row[3]) >= 0 ? row[3] : '';
+          e.letter = WL.indexOf(row[3]) >= 0 ? row[3] : '';
           if (Array.isArray(row[4])) { const sub = decList(row[4], 3); if (!sub) return fail('bad log'); e.submittedTricks = sub; e.submitted = sub.join(' · '); e.reason = 'wrong'; }
           else e.reason = 'none';
         }
@@ -224,7 +230,7 @@
 
   // decoded link -> S.K.A.T.E. state ready for the receiving player (phase 'ready', or 'over')
   function stateFromLink(link, M) {
-    const s = M.create(link.players, link.difficulty);
+    const s = M.create(link.players, link.difficulty, link.word === 'sk8' ? 'sk8' : 'skate');   // v0.9.2: keep the game length
     s.mode = 'link';
     s.players[0].letters = link.letters[0]; s.players[1].letters = link.letters[1];
     s.setter = link.setter; s.turn = link.active; s.role = link.role === 'over' ? 'set' : link.role;
@@ -238,7 +244,7 @@
     return s;
   }
 
-  SG.skateLink = { SCHEMA, PARAM, TRICK_CODES, DIFF_CODE, DIFF_NAME, newId, encode, encodePayload, payloadFromState, decode, validate, tokenFromUrl, url,
+  SG.skateLink = { SCHEMA, PARAM, WORD_LETTERS, TRICK_CODES, DIFF_CODE, DIFF_NAME, newId, encode, encodePayload, payloadFromState, decode, validate, tokenFromUrl, url,
     stateFromLink, b64urlEncode, b64urlDecode };
   if (typeof module !== 'undefined') module.exports = SG.skateLink;
 })(typeof window !== 'undefined' ? window : globalThis);

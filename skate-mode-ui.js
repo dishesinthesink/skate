@@ -107,7 +107,7 @@
   function lastSummary() {
     if (S.phase === 'over') {
       const r = S.result || {};
-      return { who: r.by != null ? r.by : M.other(S.winner), action: 'win', tricks: Array.isArray(r.tricks) ? r.tricks : [], letter: r.letter || 'E' };
+      return { who: r.by != null ? r.by : M.other(S.winner), action: 'win', tricks: Array.isArray(r.tricks) ? r.tricks : [], letter: r.letter || M.letterFor(S, M.maxLetters(S)) };
     }
     const r = S.result || {};
     const tricks = Array.isArray(r.tricks) && r.tricks.length ? r.tricks : (r.trick ? String(r.trick).split(' · ') : []);
@@ -149,7 +149,7 @@
   // short iMessage-ready text
   function shareText() {
     const last = lastSummary() || {};
-    const head = 'S.K.A.T.E. (' + diffWord() + ') — ';
+    const head = wLabel(S) + ' (' + diffWord() + ') — ';
     const who = pname(last.who);
     const k = listNames(last.tricks).replace(/ · /g, ', ');
     const N = M.required(S);
@@ -165,7 +165,7 @@
     releaseText('skate-share');
     const url = shareUrl(), text = shareText();
     if (navigator.share) {
-      try { await navigator.share({ title: 'S.K.A.T.E.', text, url }); copyMsg = 'Shared!'; }
+      try { await navigator.share({ title: wLabel(S), text, url }); copyMsg = 'Shared!'; }
       catch (e) { if (e && e.name === 'AbortError') return; copyMsg = ''; await copyTurn(); return; }
     } else { await copyTurn(); return; }
     render();
@@ -484,6 +484,7 @@
       case 'editnames': editingNames = true; break;
       case 'donenames': readNames(); unmountNameInputs(); editingNames = false; break;
       case 'diff': S = M.setDifficulty(S, arg); break;
+      case 'word': if (S.phase === 'lobby' && M.setWord) S = M.setWord(S, arg); break;
       case 'play': if (S.phase === 'lobby' && (arg === 'link' || arg === 'local')) lobbyPlay = arg; break;
       case 'start': readNames(); unmountNameInputs(); editingNames = false; releaseText('skate-start'); S = M.start(S);
         notice = null; incoming = false; prompt = null;
@@ -521,10 +522,14 @@
   }
 
   // ---------- rendering ----------
+  // v0.9.2: pips follow the match's game length (S·K·A·T·E or S·K·8)
+  const WL = s => (M.wordLetters ? M.wordLetters(s) : M.LETTERS);
+  const isSk8 = s => !!M.wordOf && M.wordOf(s) === 'sk8';
+  const wLabel = s => (M.wordLabel ? M.wordLabel(s) : 'S.K.A.T.E.');
   function pips(i) {
-    const n = S.players[i].letters;
-    return '<span class="skpips" aria-label="' + esc(S.players[i].name) + ' has ' + (n ? M.LETTERS.slice(0, n).join(' ') : 'no letters') + '">' +
-      M.LETTERS.map((L, k) => '<b class="' + (k < n ? 'on' : '') + '">' + L + '</b>').join('<i>·</i>') + '</span>';
+    const n = S.players[i].letters, L0 = WL(S);
+    return '<span class="skpips' + (L0.length === 3 ? ' sk8' : '') + '" aria-label="' + esc(S.players[i].name) + ' has ' + (n ? L0.slice(0, n).join(' ') : 'no letters') + '">' +
+      L0.map((L, k) => '<b class="' + (k < n ? 'on' : '') + '">' + L + '</b>').join('<i>·</i>') + '</span>';
   }
   function scoreboard() {
     const live = S.phase !== 'lobby' && S.phase !== 'over';
@@ -615,6 +620,14 @@
       '<p class="skdiffdesc" id="skDiffDesc">' + desc[cur] + ' 30 seconds per turn.</p>';
   }
 
+  // v0.9.2: GAME LENGTH (buttons only)
+  function lengthPicker() {
+    const cur = isSk8(S) ? 'sk8' : 'skate';
+    const opt = (id, a, b) => '<button type="button" class="skplaybtn sklenbtn' + (cur === id ? ' on' : '') + '" data-act="word" data-diff="' + id + '" role="radio" aria-checked="' + (cur === id) + '"><b>' + a + '</b><small>' + b + '</small></button>';
+    return '<div class="sklbl skplaylbl sklenlbl" id="skLenLbl">Game length</div><div class="skplay sklen" id="skLen" role="radiogroup" aria-label="Game length">' +
+      opt('skate', 'S.K.A.T.E.', '5 letters') + opt('sk8', 'S.K.8.', '3 letters') + '</div>';
+  }
+
   // ======================= v0.9.1: GAMES list =======================
   const POSS = n => up(n) + (/s$/i.test(n) ? "'" : "'S");
   function handoffFor(s) {
@@ -662,7 +675,7 @@
   }
   function cardPips(s, i) {
     const n = s.players[i].letters;
-    return '<span class="skpips">' + M.LETTERS.map((L, k) => '<b class="' + (k < n ? 'on' : '') + '">' + L + '</b>').join('<i>·</i>') + '</span>';
+    return '<span class="skpips">' + WL(s).map((L, k) => '<b class="' + (k < n ? 'on' : '') + '">' + L + '</b>').join('<i>·</i>') + '</span>';
   }
   function gameCard(rec) {
     const s = rec.state, id = esc(rec.id);
@@ -675,7 +688,7 @@
     return '<div class="skgame' + (cur ? ' current' : '') + (st.cls === 'done' ? ' finished' : '') + '" data-game="' + id + '">' +
       '<button type="button" class="skgopen" data-act="open" data-id="' + id + '" aria-label="Open match ' + esc(s.players[0].name) + ' vs ' + esc(s.players[1].name) + '">' +
       '<span class="skgrow skgplayers">' + [0, 1].map(i => '<span class="skgp p' + i + '"><b class="skgnm">' + esc(s.players[i].name) + '</b>' + cardPips(s, i) + '</span>').join('<span class="skgvs">VS</span>') + '</span>' +
-      '<span class="skgrow skgtags"><span class="skgtag diff">' + esc(diff) + '</span><span class="skgtag mode">' + mode + '</span>' + (cur ? '<span class="skgtag cur">OPEN NOW</span>' : '') + '</span>' +
+      '<span class="skgrow skgtags">' + (isSk8(s) ? '<span class="skgtag word sk8tag">S.K.8. · 3 LETTERS</span>' : '') + '<span class="skgtag diff">' + esc(diff) + '</span><span class="skgtag mode">' + mode + '</span>' + (cur ? '<span class="skgtag cur">OPEN NOW</span>' : '') + '</span>' +
       '<span class="skgstatus ' + st.cls + '">' + esc(st.text) + '</span>' +
       '<span class="skgmeta">' + meta + '</span>' +
       '</button>' +
@@ -701,7 +714,7 @@
       case 'lobby':
         const linkMode = lobbyPlay !== 'local';
         return '<div class="skcard sklobby">' + promptCard() + playPicker() +
-          '<p class="skp">' + (linkMode ? 'Two phones: after your turn, text the link to your opponent. ' : '') + 'Take turns: set a trick, the other player tries to match it. Miss a match and you get a letter. Spell <b>S.K.A.T.E.</b> and you lose.</p>' +
+          '<p class="skp">' + (linkMode ? 'Two phones: after your turn, text the link to your opponent. ' : '') + 'Take turns: set a trick, the other player tries to match it. Miss a match and you get a letter. Spell <b>' + esc(wLabel(S)) + '</b> and you lose.</p>' +
           (editingNames
             ? '<label class="sklbl" for="skName0">Player 1 (sets first)</label><input id="skName0" class="skinput" maxlength="16" value="' + esc(S.players[0].name) + '" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" enterkeyhint="next">' +
               '<label class="sklbl" for="skName1">Player 2</label><input id="skName1" class="skinput" maxlength="16" value="' + esc(S.players[1].name) + '" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" enterkeyhint="done">' +
@@ -709,6 +722,7 @@
             : '<div class="sknames">' + [0, 1].map(i => '<div class="sknamechip"><small>PLAYER ' + (i + 1) + (i === 0 ? ' · SETS FIRST' : '') + '</small><b>' + esc(S.players[i].name) + '</b></div>').join('<span class="skvs">VS</span>') + '</div>' +
               btn('editnames', 'EDIT NAMES', 'ghost')) +
           difficultyPicker() +
+          lengthPicker() +
           btn('start', 'START MATCH', 'primary big') +
           (gamesCount() ? btn('games', 'MY GAMES (' + gamesCount() + ')', 'ghost skmygames') : '') + '</div>';
       case 'ready': {
@@ -808,7 +822,7 @@
           return who + ' got ' + x.letter + (x.reason === 'wrong' ? ' (' + xs + ' ≠ ' + xt + ')' : ' (no match for ' + xt + ')');
         });
         return promptCard() + (incoming ? noticeBanner() : '') + '<div class="skcard skvictory"><div class="skvtrophy">★</div><div class="skrtitle">' + esc(up(S.players[w].name)) + ' WINS!</div>' +
-          '<p class="skp">' + esc(S.players[l].name) + ' spelled <b>S.K.A.T.E.</b></p><div class="skdiffbadge">' + esc(M.difficultyBadge(S)) + '</div>' +
+          '<p class="skp">' + (isSk8(S) ? esc(S.players[l].name) + ' got <b class="skletter">8</b> — ' + esc(S.players[w].name) + ' wins <b>S.K.8.</b>!' : esc(S.players[l].name) + ' spelled <b>S.K.A.T.E.</b>') + '</p><div class="skdiffbadge">' + esc(M.difficultyBadge(S)) + '</div>' +
           '<div class="sksum">' + [0, 1].map(i => '<div>' + esc(S.players[i].name) + ': <b>' + (M.lettersOf(S, i) || '—') + '</b></div>').join('') + '</div>' +
           '<ol class="sklog">' + rows.map(x => '<li>' + x + '</li>').join('') + '</ol>' +
           (isLink() && !incoming ? shareButtons(true) : '') +
@@ -823,6 +837,8 @@
     const root = $('skateMode');
     root.dataset.phase = view === 'games' ? 'games' : S.phase;
     $('skBoard').innerHTML = view === 'games' ? '' : scoreboard();
+    const ht = document.querySelector('#skateMode .skhead .labtitle');
+    if (ht) { const t = view === 'games' ? 'S.K.A.T.E.' : wLabel(S); if (ht.textContent !== t) ht.textContent = t; ht.classList.toggle('sk8title', t === 'S.K.8.'); }
     $('skBoard').hidden = view === 'games';
     const bodyEl = $('skBody');
     if (!(S.phase === 'lobby' && editingNames)) unmountNameInputs();    // v0.8.1: name inputs never survive outside the lobby edit view

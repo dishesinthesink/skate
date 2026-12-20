@@ -518,3 +518,8 @@ html,body{overflow-x:hidden;max-width:100%;width:100%}
 .skgrm.ask span{font-weight:900;font-size:13px;letter-spacing:.08em;margin-right:auto;padding-left:4px}
 .skgrm.ask button{min-width:64px;min-height:40px;border:0;border-radius:10px;font-weight:900;font-size:14px;letter-spacing:.06em;color:#fff;background:rgba(255,255,255,.16)}
 .skgrm.ask button.yes{background:#ff4a3a;color:#fff}
+
+/* v0.9.2: S.K.8. (3-letter) game length */
+.sklenlbl{margin-top:10px}
+.skgtag.sk8tag{background:#7fe3ff;color:#06202a}
+.skpips.sk8 b{min-width:14px;text-align:center}

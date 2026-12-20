@@ -435,6 +435,15 @@ Test: `test/stuckair-v0712.js`.
 - **Consistent trick names:** every flat spin is now a "Pop Shove-It": `Pop Shove-It`, `Frontside Pop Shove-It`, `360 Pop Shove-It`, `Frontside 360 Pop Shove-It`, `540 Pop Shove-It`, `Frontside 540 Pop Shove-It`, `720 Pop Shove-It`, `Frontside 720 Pop Shove-It` (rules, classifier fallback, `TRICK_NAMES`, Lab dropdown, Trick Guide cards). `SG.canonicalTrickName()` maps legacy labels (`360 Shove-It`, `Frontside Shove-It`, `FS Shove-It`, `Tre Flip`) onto the canonical name; `SG.sameTrick` / `SG.matchOf`, S.K.A.T.E. matching and saved matches / Lab intent use it.
 - Tests: `test/skatedifficulty-v084.js`.
 
+## v0.9.2 - S.K.8.: shorter 3-letter game
+
+- **Game length in the lobby:** a `GAME LENGTH` selector with two buttons, `S.K.A.T.E. · 5 LETTERS` (default) and `S.K.8. · 3 LETTERS`, sits under Difficulty. Buttons only, no new text inputs.
+- **Rules:** S.K.8. plays exactly like S.K.A.T.E. (set / match, difficulties, pass & play and send link), but a player spells `S`, `K`, `8`: the 3rd missed match gives `8` and ends the game.
+- **Display:** with S.K.8. selected the lobby copy says `Spell S.K.8. and you lose.` and the scoreboard shows `S · K · 8` pips. During an S.K.8. match the overlay header reads `S.K.8.`, both players' cards show `S · K · 8`, and the victory screen says e.g. `Alex got 8 — Dillon wins S.K.8.!`. In YOUR GAMES, S.K.8. cards show `S·K·8` pips and an `S.K.8. · 3 LETTERS` pill.
+- **Turn links:** S.K.8. links carry `m: "sk8"`; full S.K.A.T.E. links omit it, so v0.9.0 / v0.9.1 links decode unchanged. Letters are validated against the word (0..3 for S.K.8., 0..5 for S.K.A.T.E.). Share messages start with `S.K.8. (Hard) — ...` for S.K.8. matches.
+- **Saves:** the game length lives on the match state (`word`), so the multi-game store keeps S.K.8. and S.K.A.T.E. matches side by side; older saves without `word` load as S.K.A.T.E. PLAY AGAIN keeps the game length.
+- Code: `src/skate-mode.js` (`WORDS`, `wordOf`, `wordLetters`, `maxLetters`, `wordLabel`, `letterFor`, `hasLost`, `setWord`). Tests: `test/sk8-v092.js`.
+
 ## v0.9.1 - S.K.A.T.E. multi-game: several matches at once
 
 - **Several games at once:** every S.K.A.T.E. match (Send Link and Pass & Play) is saved under its own 6-char id in a multi-game store (`skatephone.skate.games.v1`, `src/skate-store.js`). Send out several challenges and come back to each one separately, whenever the reply arrives.

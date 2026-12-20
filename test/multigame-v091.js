@@ -31,7 +31,7 @@ const clone = o => JSON.parse(JSON.stringify(o));
 
 // ======================= store unit checks =======================
 {
-  check('version bumped to 0.9.1', SG.VERSION === '0.9.1', SG.VERSION);
+  check('version bumped to 0.9.1 or later', SG.VERSION >= '0.9.1', SG.VERSION);
   const html = rd('index.html');
   check('index.html loads src/skate-store.js before skate-mode-ui.js', html.indexOf('src/skate-store.js') > 0 && html.indexOf('src/skate-store.js') < html.indexOf('skate-mode-ui.js?'));
   check('README documents v0.9.1', /## v0\.9\.1/.test(rd('README.md')));

@@ -30,6 +30,16 @@
   'use strict';
   const SG = g.SG || (g.SG = {});
   const LETTERS = ['S', 'K', 'A', 'T', 'E'];
+  // v0.9.2: game length / word. 'skate' (default, 5 letters) keeps every earlier match and link unchanged; 'sk8' is the short 3-letter game.
+  const WORDS = {
+    skate: { id: 'skate', letters: ['S', 'K', 'A', 'T', 'E'], label: 'S.K.A.T.E.', max: 5 },
+    sk8: { id: 'sk8', letters: ['S', 'K', '8'], label: 'S.K.8.', max: 3 }
+  };
+  const wordOf = s => (s && typeof s === 'object' && WORDS[s.word] ? s.word : (typeof s === 'string' && WORDS[s] ? s : 'skate'));
+  const wordInfo = s => WORDS[wordOf(s)];
+  const lettersOf_word = s => wordInfo(s).letters;
+  const maxLetters = s => wordInfo(s).max;
+  const wordLabel = s => wordInfo(s).label;
   const SCHEMA = 1;
   const DIFFICULTIES = { easy: 1, medium: 2, hard: 3 };
   const DIFFICULTY_LABELS = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
@@ -41,13 +51,14 @@
   const canon = s => (SG.canonicalTrickName ? SG.canonicalTrickName(s) : s);
   const norm = s => String(canon(s) || '').toLowerCase().replace(/[\s\-_]+/g, '');
 
-  function create(names, difficulty) {
+  function create(names, difficulty, word) {
     const n = names || [];
     const diff = DIFFICULTIES[difficulty] ? difficulty : 'easy';
     return {
       schema: SCHEMA, mode: 'local',
       players: [{ name: cleanName(n[0]) || 'Player 1', letters: 0 }, { name: cleanName(n[1]) || 'Player 2', letters: 0 }],
       difficulty: diff, tricksRequired: DIFFICULTIES[diff],
+      word: WORDS[word] ? word : 'skate',   // v0.9.2
       setter: 0, turn: 0, role: 'set', challenge: null, challengeTricks: [],
       phase: 'lobby', started: false,
       attempts: [], attemptSeq: 0, selected: null, selectedIds: [],
@@ -56,7 +67,14 @@
   }
 
   const playerName = (s, i) => s.players[i].name;
-  const lettersOf = (s, i) => LETTERS.slice(0, s.players[i].letters).join('');
+  const lettersOf = (s, i) => lettersOf_word(s).slice(0, s.players[i].letters).join('');
+  const letterFor = (s, k) => lettersOf_word(s)[k - 1] || '';          // the k-th letter of the match's word (1-based)
+  const hasLost = (s, i) => s.players[i].letters >= maxLetters(s);
+  // lobby only: choose the game length ('skate' | 'sk8')
+  function setWord(s, w) {
+    if (s.phase !== 'lobby' || !WORDS[w]) return s;
+    s = clone(s); s.word = w; return s;
+  }
   const isLanded = a => !!a && a.landing !== 'bail';
   const landed = s => s.attempts.filter(isLanded);
   const required = s => DIFFICULTIES[s && s.difficulty] || 1;
@@ -156,9 +174,10 @@
   }
 
   function awardLetter(s, who, why) {
-    s.players[who].letters = Math.min(LETTERS.length, s.players[who].letters + 1);
-    const letter = LETTERS[s.players[who].letters - 1];
-    if (s.players[who].letters >= LETTERS.length) { s.winner = other(who); s.phase = 'over'; }
+    const L = lettersOf_word(s);   // v0.9.2: S K A T E, or S K 8 in a S.K.8. match
+    s.players[who].letters = Math.min(L.length, s.players[who].letters + 1);
+    const letter = L[s.players[who].letters - 1];
+    if (s.players[who].letters >= L.length) { s.winner = other(who); s.phase = 'over'; }
     return letter;
   }
 
@@ -276,8 +295,8 @@
     return s;
   }
 
-  // New Match: back to the lobby, keep the names and the difficulty
-  function reset(s) { return create([s.players[0].name, s.players[1].name], s.difficulty); }
+  // New Match / Play Again: back to the lobby, keep the names, the difficulty and (v0.9.2) the game length
+  function reset(s) { return create([s.players[0].name, s.players[1].name], s.difficulty, wordOf(s)); }
 
   // headline for the ready screen
   function turnLabel(s) {
@@ -299,6 +318,10 @@
     // v0.8.4: hydrate v0.8.0-v0.8.3 saves (single-trick, no difficulty) as Easy
     if (!DIFFICULTIES[o.difficulty]) o.difficulty = 'easy';
     o.tricksRequired = DIFFICULTIES[o.difficulty];
+    // v0.9.2: saves / links from before v0.9.2 have no word -> full S.K.A.T.E.
+    o.word = WORDS[o.word] ? o.word : 'skate';
+    const mx = WORDS[o.word].max;
+    o.players.forEach(p => { if (p) p.letters = Math.max(0, Math.min(mx, p.letters | 0)); });
     if (!Array.isArray(o.challengeTricks)) o.challengeTricks = o.challenge ? [String(o.challenge)] : [];
     if (!o.challengeTricks.length && o.challenge) o.challengeTricks = [String(o.challenge)];
     if (!Array.isArray(o.selectedIds)) o.selectedIds = o.selected != null ? [o.selected] : [];
@@ -317,7 +340,7 @@
     return o;
   }
 
-  SG.skateMode = { LETTERS, SCHEMA, DIFFICULTIES, DIFFICULTY_LABELS, create, setNames, setDifficulty, start, beginCountdown, cancelCountdown, go, addAttempt, select,
+  SG.skateMode = { LETTERS, WORDS, SCHEMA, wordOf, wordLetters: lettersOf_word, lettersFor: lettersOf_word, maxLetters, wordLabel, letterFor, hasLost, setWord, DIFFICULTIES, DIFFICULTY_LABELS, create, setNames, setDifficulty, start, beginCountdown, cancelCountdown, go, addAttempt, select,
     submit, submitSet, submitMatch, timeUp, noTrick, retrySet, nextTurn, reset, turnLabel, difficultyBadge, playerName, lettersOf, landed, isLanded, matches,
     canSelect, other, required, challengeList, selectedIds, selectedAttempts, multisetMatch, coverTargets, joinTricks, toJSON, fromJSON };
   if (typeof module !== 'undefined') module.exports = SG.skateMode;
