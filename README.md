@@ -470,6 +470,16 @@ Test: `test/stuckair-v0712.js`.
 - **Opening a link:** the S.K.A.T.E. overlay opens straight into the incoming turn with a recap banner, the scoreboard, difficulty badge, target tricks and `GET READY (3-2-1)`. The link is then removed from the address bar. An older turn of the same match, or a different match while one is in progress, asks `KEEP CURRENT MATCH` / `LOAD THE LINK` first.
 - Tests: `test/skatelink-v090.js`.
 
+## v0.9.7 - Sleek Apple / iOS dark-mode polish with early-2000s skate undertones
+
+- **Why:** the v0.9.6 street-zine look (sharp ink boxes, Xerox paper grain, torn edges, typewriter font) felt less finished. Direction: option A, sleek Apple / iOS dark polish with skate accents, keeping subtle grungy early-2000s skate undertones in a modern take.
+- **Geometry:** smooth rounded corners everywhere (18-20px cards / sheets / lobby card / 3D stage, 16px guide cards, 12-16px buttons and segmented controls, capsule pills for badges, the cap notices and the iOS-style Board on/off switch with a circular thumb). No torn clip-path edges, no 2px ink rules, no hard-offset print shadows.
+- **Surfaces:** obsidian backdrop `#111215`, elevated graphite cards `#191b20`, secondary fills `#23262e`, crisp `1px` hairlines `rgba(255,255,255,.09)`, a subtle top specular edge and soft ambient shadows, plus an ultra-subtle ~2.5% micro-grain.
+- **Type:** native Apple system font (`-apple-system` / SF Pro) for all UI, labels, descriptions and buttons; bundled Bebas Neue only on hero / HUD moments (TOSS IT, score numerals, TRICK GUIDE / S.K.A.T.E. titles, trick names, landed trick names). Tabular numerals for scores, timers and points. The Special Elite typewriter font is no longer used.
+- **Accents:** curb-orange gradient primary buttons (START, S.K.A.T.E., START MATCH, Pause), gold `NN PTS` / cap pills, cyan for multiplayer / timer accents, orange accent bars on Trick Guide section headers and landed-banner left edges.
+- **Kept:** asphalt, wooden deck, LAB tag, notebook Trick Guide button, 5-digit header fit, guide layout (6+ cards per phone screen), multiplayer flow, the 3x / 1080 cap and its single-line cap note, Settings controls >= 40px.
+- Tests: `test/iospolish-v097.js`; `test/zineredesign-v096.js` style checks adapted to accept 0.9.6 or later.
+
 ## v0.9.6 - Street skate zine redesign (UI audit + taste pass)
 
 - **Audit (v0.9.5, 390x844):** soft rounded translucent "dark SaaS" cards everywhere; START was a white pill with blue text; category headers in the Trick Guide were small and grey; the bright blue 3D stage clashed with the charcoal overlays; Settings was a navy sheet with generic blue buttons while the Lab/Guide/S.K.A.T.E. overlays were charcoal; S.K.A.T.E. letter pips were faint; the amber cap note on landed banners wrapped mid trick name ("LANDED 1260 POP / SHOVE-IT").

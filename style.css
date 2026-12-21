@@ -898,3 +898,328 @@ header .stat small{font-family:var(--zine-type);font-weight:400;letter-spacing:.
 .guidegrid .gh{margin:11px 2px 1px;font-size:22px}
 .guidegrid .gcard{padding:8px 12px 7px;gap:3px 10px}
 .gcard .gn{line-height:.98}
+
+/* ==========================================================================
+   v0.9.7: SLEEK APPLE / iOS DARK-MODE POLISH + SUBTLE EARLY-2000s SKATE HUD
+   Replaces the v0.9.6 zine look (sharp ink boxes, Xerox grain, torn paper edges, typewriter font)
+   with smooth continuous rounded corners, elevated obsidian / graphite surfaces, crisp 1px hairlines,
+   specular top edges and soft ambient shadows. Native Apple system typography for all UI copy;
+   bundled Bebas Neue stays only on big hero / HUD moments (TOSS IT, scores, overlay titles, trick
+   titles). Skate undertones: curb orange, skate gold, electric cyan, a ~2.5% micro-grain.
+   Appended as overrides only - every DOM id, hook and earlier layout rule is untouched.
+   ========================================================================== */
+:root{
+  --ios-bg:#111215;
+  --ios-card:#191b20;
+  --ios-card-2:#1f2229;
+  --ios-fill:#23262e;
+  --ios-fill-2:#2b2f38;
+  --ios-hair:rgba(255,255,255,.09);
+  --ios-hair-2:rgba(255,255,255,.14);
+  --ios-spec:inset 0 1px 0 rgba(255,255,255,.06);
+  --ios-elev:0 8px 24px rgba(0,0,0,.38);
+  --ios-elev-sm:0 2px 8px rgba(0,0,0,.32);
+  --ios-text:#f5f5f7;
+  --ios-text-2:rgba(235,235,245,.64);
+  --ios-text-3:rgba(235,235,245,.42);
+  --ios-font:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text",system-ui,"Segoe UI",Roboto,sans-serif;
+  --ios-mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --ios-display:"Zine Display","Bebas Neue","Arial Narrow",Impact,sans-serif;
+  --skate-orange:#ff5a1f;
+  --skate-orange-hi:#ff6a2b;
+  --skate-orange-lo:#e84910;
+  --skate-gold:#ffc229;
+  --skate-cyan:#38d6ff;
+  --skate-purple:#c9a2ff;
+  --skate-green:#30d158;
+  --skate-red:#ff453a;
+  --ios-orange-grad:linear-gradient(180deg,var(--skate-orange-hi),var(--skate-orange-lo));
+  --ios-card-bg:linear-gradient(180deg,rgba(255,255,255,.035),rgba(255,255,255,0) 60%),var(--ios-card);
+  --ios-micro:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='m'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .025 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23m)'/%3E%3C/svg%3E");
+}
+html,body{background:var(--ios-bg)}
+body,button,select,input,textarea{font-family:var(--ios-font)}
+body{color:var(--ios-text);-webkit-font-smoothing:antialiased}
+
+/* ---------- Home / Free Skate HUD ---------- */
+header .stat span{font-family:var(--ios-display);font-weight:400;font-size:1.34em;letter-spacing:.02em;line-height:.92;font-variant-numeric:tabular-nums;
+  text-shadow:0 2px 6px rgba(0,0,0,.6)}
+header .stat small{font-family:var(--ios-font);font-weight:600;letter-spacing:.1em;opacity:.72;margin-top:3px}
+.ver{font-family:var(--ios-font);font-weight:600;font-size:11px;letter-spacing:.02em;opacity:.7;font-variant-numeric:tabular-nums}
+#gear{background:rgba(28,30,36,.72);border:1px solid var(--ios-hair);border-radius:14px;box-shadow:var(--ios-spec),var(--ios-elev-sm);
+  -webkit-backdrop-filter:blur(14px) saturate(140%);backdrop-filter:blur(14px) saturate(140%);color:#fff}
+.labtag span{border-radius:999px;background:rgba(28,30,36,.7);border:1px solid rgba(255,90,31,.55);color:rgba(255,255,255,.86);
+  font-family:var(--ios-font);font-weight:700;font-size:11px;letter-spacing:.12em;box-shadow:var(--ios-spec);transform:translate(-50%,-50%);
+  -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+.guidetag .guidelbl{font-family:var(--ios-font);font-weight:700;font-size:9px;letter-spacing:.08em}
+
+/* iOS capsule switch */
+.boardtoggle .lbl{font-family:var(--ios-font);font-weight:700;font-size:12px;letter-spacing:.08em;text-shadow:0 1px 3px rgba(0,0,0,.85)}
+.boardtoggle .sw{width:44px;height:26px;border-radius:999px;border:0;background:rgba(120,120,128,.36);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12),0 1px 4px rgba(0,0,0,.4)}
+.boardtoggle .sw::after{width:22px;height:22px;top:2px;left:2px;border-radius:50%;background:#fff;box-shadow:0 2px 4px rgba(0,0,0,.35),0 0 0 .5px rgba(0,0,0,.04)}
+.boardtoggle[aria-pressed="true"] .sw{background:var(--skate-orange);border-color:transparent}
+.boardtoggle[aria-pressed="true"] .sw::after{transform:translateX(18px)}
+.skatebtn span{border-radius:999px;background:var(--ios-orange-grad);color:#fff;border:0;height:32px;padding:0 14px;
+  font-family:var(--ios-font);font-weight:800;font-size:13px;letter-spacing:.06em;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 4px 14px rgba(255,90,31,.35),0 2px 6px rgba(0,0,0,.4);transform:none}
+.skatebtn:active span{transform:scale(.96);box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 2px 6px rgba(0,0,0,.4)}
+
+/* hero callout: early-2000s skate display type, modern soft orange glow */
+.trick{font-family:var(--ios-display);font-weight:400;letter-spacing:.02em;line-height:.88;-webkit-text-stroke:0;paint-order:normal;
+  text-shadow:0 2px 0 rgba(0,0,0,.55),0 4px 18px rgba(0,0,0,.55),0 0 34px rgba(255,90,31,.32)}
+.sub{font-family:var(--ios-font);font-weight:600;font-size:15px;letter-spacing:.08em;text-shadow:0 1px 4px rgba(0,0,0,.8)}
+.nose{color:var(--skate-cyan);text-shadow:0 1px 3px rgba(0,0,0,.7),0 0 14px rgba(56,214,255,.6)}
+.msg{font-family:var(--ios-font);font-weight:500;font-size:14px;letter-spacing:.01em;text-shadow:0 1px 4px rgba(0,0,0,.8)}
+
+/* START: tactile rounded curb-orange gradient pill */
+.start{position:relative;border:0;border-radius:22px;padding:17px 18px;color:#fff;
+  font-family:var(--ios-font);font-weight:800;font-size:22px;letter-spacing:.14em;line-height:1;
+  background-color:var(--skate-orange);background-image:linear-gradient(180deg,var(--skate-orange-hi),var(--skate-orange-lo));
+  background-blend-mode:normal;clip-path:none;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.3),inset 0 -1px 0 rgba(0,0,0,.18),0 10px 28px rgba(255,90,31,.32),0 4px 12px rgba(0,0,0,.45);
+  filter:none;transition:transform .12s ease,filter .12s ease}
+.start:active{transform:scale(.975);filter:brightness(.94)}
+.history li{border-radius:999px;background:rgba(22,23,27,.72);border:1px solid var(--ios-hair);color:var(--ios-text);
+  font-family:var(--ios-font);font-weight:600;font-size:12px;letter-spacing:.04em;box-shadow:var(--ios-spec);
+  -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.history li.bail{background:rgba(120,24,28,.75);border-color:rgba(255,69,58,.4)}
+
+/* ---------- Overlays: obsidian with a faint top sheen + micro-grain ---------- */
+.lab,.guide,.skatemode{color:var(--ios-text);background-color:var(--ios-bg);
+  background-image:var(--ios-micro),radial-gradient(ellipse 110% 55% at 50% -8%,rgba(255,255,255,.05),rgba(255,255,255,0) 62%),linear-gradient(180deg,#16181c,#0f1013);
+  background-blend-mode:normal,normal,normal}
+.stickyhead{background-color:rgba(17,18,21,.82);background-image:none;background-blend-mode:normal;
+  -webkit-backdrop-filter:blur(20px) saturate(160%);backdrop-filter:blur(20px) saturate(160%);
+  box-shadow:0 1px 0 var(--ios-hair)}
+.labtitle{font-family:var(--ios-display);font-weight:400;font-size:32px;letter-spacing:.06em;text-transform:uppercase;line-height:1}
+.labhead button,.guide .labhead button,.skatemode .labhead button{border-radius:12px;background:var(--ios-fill);border:1px solid var(--ios-hair);color:var(--ios-text);
+  font-family:var(--ios-font);font-weight:600;font-size:15px;letter-spacing:0;box-shadow:var(--ios-spec)}
+.skhead .labtitle{color:var(--skate-orange);letter-spacing:.1em;text-shadow:0 0 22px rgba(255,90,31,.28)}
+.skhead button.sknew{background:var(--ios-fill);color:var(--ios-text);font-size:13px;font-weight:700;letter-spacing:.04em}
+
+/* ---------- Trick Guide list: elevated dark rounded cards ---------- */
+.guidegrid .gh{display:flex;align-items:center;gap:8px;font-family:var(--ios-font);font-weight:700;font-size:13px;letter-spacing:.1em;
+  opacity:1;margin:14px 4px 2px;color:var(--ios-text-2);text-shadow:none}
+.guidegrid .gh::before{content:"";flex:none;width:3px;height:13px;border-radius:2px;background:var(--skate-orange);border:0;transform:none;box-shadow:0 0 8px rgba(255,90,31,.45)}
+.guidegrid .gh::after{content:"";flex:1;height:0;border-top:1px solid var(--ios-hair)}
+.guidegrid .gcard{border-radius:16px;color:var(--ios-text);border:1px solid var(--ios-hair);
+  background-color:var(--ios-card);background-image:var(--ios-card-bg);background-size:auto;background-blend-mode:normal;
+  box-shadow:var(--ios-spec),var(--ios-elev-sm);padding:9px 13px 9px;transition:background-color .12s ease,transform .12s ease}
+.guidegrid .gcard:nth-of-type(even){background-color:var(--ios-card)}
+.gcard:active{transform:scale(.985);background-color:var(--ios-card-2);box-shadow:var(--ios-spec)}
+.gcard .gn{font-family:var(--ios-display);font-weight:400;font-size:25px;letter-spacing:.035em;text-transform:uppercase;line-height:1}
+.gcard .gn em{font-family:var(--ios-font);font-weight:500;font-size:11px;opacity:.6}
+.gcard .gb{color:var(--ios-text-2);opacity:1;font-size:13px;line-height:1.3;font-weight:400}
+.gcard .gd{color:var(--skate-gold)}.gcard .gd .off{color:rgba(255,255,255,.16)}
+.gcard .gd small{color:var(--ios-text-2);opacity:1;font-family:var(--ios-font);font-weight:500;letter-spacing:.01em}
+.gcard .gr span,.gr span{border-radius:999px;background:var(--ios-fill);color:var(--ios-text);font-family:var(--ios-font);font-weight:700;font-size:10.5px;letter-spacing:.03em;padding:3px 8px;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.06);font-variant-numeric:tabular-nums}
+.gr .bf{color:#ffb067}.gr .bs{color:var(--skate-cyan)}.gr .bn{color:var(--ios-text-2);opacity:1}
+.gr .bp{color:#d9c2ff;box-shadow:inset 0 0 0 1px rgba(201,162,255,.5)}
+.gcard .gpts,.gptsbig{border-radius:999px;color:#1a1206;background:linear-gradient(180deg,#ffd257,var(--skate-gold));border:0;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 1px 4px rgba(0,0,0,.35);
+  font-family:var(--ios-font);font-weight:800;transform:none;font-variant-numeric:tabular-nums}
+.gcard .gpts{font-size:13px;padding:4px 9px}
+.gcard .gpts small,.gptsbig small{font-family:var(--ios-font);font-weight:800;font-size:10px;letter-spacing:.08em;opacity:.8}
+.gscore{border-radius:18px;border:1px solid rgba(255,194,41,.22);color:var(--ios-text-2);padding:12px 14px;overflow:hidden;
+  background-color:var(--ios-card);background-image:linear-gradient(180deg,rgba(255,194,41,.07),rgba(255,194,41,.02));background-blend-mode:normal;
+  box-shadow:var(--ios-spec);font-size:13px}
+.gscore b{display:block;margin:0 0 4px;padding:0;color:var(--skate-gold);background:none;
+  font-family:var(--ios-font);font-weight:700;font-size:12px;letter-spacing:.1em}
+.gscore .gextra{color:var(--ios-text-2)}
+
+/* ---------- Trick Guide 3D detail ---------- */
+.gtop button{border-radius:14px;background:var(--ios-fill);color:var(--ios-text);border:1px solid var(--ios-hair);box-shadow:var(--ios-spec);font-family:var(--ios-font);font-weight:600}
+.gname{font-family:var(--ios-display);font-weight:400;font-size:40px;letter-spacing:.04em;line-height:.95;text-shadow:0 2px 10px rgba(0,0,0,.5)}
+.gdiff{color:var(--skate-gold)}.gdiff .off{color:rgba(255,255,255,.16)}.gdiff small{color:var(--ios-text-2);font-family:var(--ios-font);font-weight:500}
+.gblurb{font-size:14.5px;color:rgba(235,235,245,.82)}
+.gptsbig{padding:6px 15px}.gptsbig b{font-family:var(--ios-font);font-weight:800;font-size:20px}
+.gscorenote{font-family:var(--ios-font);color:var(--ios-text-2);opacity:1}
+.gstage{border-radius:20px;border:1px solid var(--ios-hair);box-shadow:var(--ios-spec),var(--ios-elev);
+  background-color:#16181d;
+  background-image:radial-gradient(ellipse 90% 70% at 50% 38%,#262a33 0,#1a1c22 58%,#111215 100%);
+  background-size:auto;background-blend-mode:normal;margin:4px 0 8px}
+.gfloor{background:repeating-linear-gradient(0deg,rgba(255,255,255,.07) 0 1px,transparent 1px 38px),repeating-linear-gradient(90deg,rgba(255,255,255,.07) 0 1px,transparent 1px 38px)}
+.gshadow{background:radial-gradient(circle,rgba(0,0,0,.7),transparent 68%)}
+.gphase{border-radius:999px;border:0;background:rgba(35,38,46,.85);color:var(--ios-text);font-family:var(--ios-font);font-weight:700;font-size:12px;letter-spacing:.1em;
+  box-shadow:inset 0 0 0 1px var(--ios-hair-2);transform:none;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.gphase.air{background:var(--skate-orange);color:#fff;box-shadow:none}.gphase.settle{background:var(--skate-green);color:#06240f;box-shadow:none}
+.gc{border-radius:14px;background:rgba(22,24,29,.78);border:1px solid var(--ios-hair);box-shadow:var(--ios-spec);
+  -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+.gc small{font-family:var(--ios-font);font-weight:600;color:var(--ios-text-2)}
+.gc b{font-family:var(--ios-font);font-weight:700;font-variant-numeric:tabular-nums}
+.gc.flip b{color:#ffb067}.gc.spin b{color:var(--skate-cyan)}.gc.pitch b{color:var(--skate-purple)}
+.gprog{background:rgba(255,255,255,.08)}.gprog i{background:var(--skate-orange)}
+.gctl button{border-radius:14px;border:1px solid rgba(56,214,255,.35);background:rgba(56,214,255,.14);color:var(--skate-cyan);box-shadow:var(--ios-spec);
+  font-family:var(--ios-font);font-weight:700;font-size:15px;letter-spacing:.04em}
+.gctl button.big{background:var(--ios-orange-grad);color:#fff;border-color:transparent;box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 6px 18px rgba(255,90,31,.28)}
+.gctl button.on{background:rgba(48,209,88,.16);color:var(--skate-green);border-color:rgba(48,209,88,.4)}
+.gctl button:active{transform:scale(.97);box-shadow:none}
+.ghint{font-family:var(--ios-font);color:var(--ios-text-2);opacity:1}
+.guide .card.ghow,.ghow{border-radius:18px;border:1px solid var(--ios-hair);background:var(--ios-card);color:var(--ios-text);box-shadow:var(--ios-spec)}
+
+/* ---------- Settings sheet + Lab ---------- */
+.debug{background-color:rgba(22,23,28,.94);background-image:var(--ios-micro);background-blend-mode:normal;border-radius:22px 22px 0 0;border-top:1px solid var(--ios-hair-2);
+  box-shadow:0 -12px 36px rgba(0,0,0,.55);color:var(--ios-text);
+  -webkit-backdrop-filter:blur(24px) saturate(160%);backdrop-filter:blur(24px) saturate(160%)}
+.debug b{font-family:var(--ios-font);font-weight:700;font-size:15px;letter-spacing:0;text-transform:none}
+.debug button,.debug select{border-radius:12px;border:1px solid var(--ios-hair);background:var(--ios-fill-2);color:var(--ios-text);font-weight:600;box-shadow:var(--ios-spec)}
+.debug select{background-color:var(--ios-fill)}
+.debug canvas{background:#0d0e11;border:1px solid var(--ios-hair);border-radius:12px}
+.flatcal{border-radius:16px;border:1px solid rgba(56,214,255,.22);background:var(--ios-card);box-shadow:var(--ios-spec)}
+.boardset{border-radius:16px;border:1px solid var(--ios-hair);background:var(--ios-card);box-shadow:var(--ios-spec)}
+.fc-status{color:var(--skate-cyan);font-family:var(--ios-font);font-weight:700}
+.debug .fc-btn{background:rgba(56,214,255,.16);color:var(--skate-cyan);border-color:rgba(56,214,255,.35)}
+.debug .fc-link{color:var(--skate-cyan)}
+.fc-flow{border-radius:14px;border:1px dashed rgba(255,255,255,.16)}
+.fc-count{font-family:var(--ios-display);font-weight:400;color:var(--skate-gold)}
+.debug .boardtoggle.inset{color:var(--ios-text)}
+.lab .card{border-radius:18px;border:1px solid var(--ios-hair);background:var(--ios-card);box-shadow:var(--ios-spec),var(--ios-elev-sm)}
+.lab .card .h{font-family:var(--ios-font);font-weight:700;font-size:12px;letter-spacing:.1em;opacity:1;color:var(--skate-gold)}
+.labmsg{border-radius:14px;border:1px dashed rgba(255,255,255,.16);background:rgba(0,0,0,.3);font-family:var(--ios-font)}
+.lab button,.lab select{border-radius:12px;border:1px solid var(--ios-hair);background:var(--ios-fill-2);color:var(--ios-text);font-weight:600;box-shadow:var(--ios-spec)}
+.lab button.big{background:var(--ios-orange-grad);color:#fff;border-color:transparent;font-family:var(--ios-font);font-weight:800;font-size:17px;letter-spacing:.04em}
+.lab .labguide{background:rgba(56,214,255,.16)!important;color:var(--skate-cyan)!important;font-family:var(--ios-font);font-weight:700;font-size:14px;letter-spacing:.02em}
+.lab .intent{background:rgba(255,90,31,.08);border:1px solid rgba(255,90,31,.35)}
+.intentlbl{font-family:var(--ios-display);font-weight:400;font-size:26px;letter-spacing:.05em;color:var(--skate-orange)}
+.lab select.intentsel{background:var(--ios-fill);color:var(--ios-text);border-radius:12px}
+.lab button.sessclear{background:rgba(255,69,58,.18);color:#ff6961;border-color:rgba(255,69,58,.35)}
+.dots span{border-radius:12px;border:1px solid var(--ios-hair)}
+.bar{border-radius:11px;border:0}.bar i{border-radius:11px}
+.verdict .vt,.verdict .vbig{font-family:var(--ios-display);font-weight:400;letter-spacing:.04em}
+.upload{border-radius:14px;border:1px solid var(--ios-hair)}
+.foot{font-family:var(--ios-font)}
+
+/* ---------- S.K.A.T.E. / S.K.8. ---------- */
+.skcard{border-radius:20px;border:1px solid var(--ios-hair);background-color:var(--ios-card);background-image:var(--ios-card-bg);background-blend-mode:normal;
+  box-shadow:var(--ios-spec),var(--ios-elev)}
+.skh{font-family:var(--ios-font);font-weight:700;font-size:12px;letter-spacing:.1em;color:var(--skate-cyan)}
+.sklbl{font-family:var(--ios-font);font-weight:700;font-size:12px;letter-spacing:.1em;opacity:1;color:var(--ios-text-2)}
+.skp{font-size:15px;color:rgba(235,235,245,.8)}
+/* iOS segmented controls */
+.skplay,.skdiff,.sklen{border-radius:14px;background:rgba(118,118,128,.2);border:0;padding:3px;gap:3px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.04)}
+.skplaybtn,.skdiffbtn,.sklenbtn{border-radius:11px;border:0;font-family:var(--ios-font);font-weight:700;transition:background-color .15s ease}
+.skplaybtn b,.skdiffbtn b,.sklenbtn b{font-family:var(--ios-font);font-weight:700;font-size:15px;letter-spacing:.03em}
+.skplaybtn small,.skdiffbtn small,.sklenbtn small{font-family:var(--ios-font);font-weight:500;font-size:11px}
+.skplaybtn.on{background:var(--ios-fill-2);color:var(--skate-cyan);border-color:transparent;box-shadow:0 2px 6px rgba(0,0,0,.35),inset 0 0 0 1px rgba(56,214,255,.35)}
+.skdiffbtn.on{background:var(--ios-orange-grad);color:#fff;border-color:transparent;box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 2px 8px rgba(255,90,31,.3)}
+.sklenbtn.on{background:linear-gradient(180deg,#ffd257,var(--skate-gold));color:#1a1206;border-color:transparent;box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 2px 8px rgba(0,0,0,.3)}
+.skdiffdesc{font-family:var(--ios-font);font-weight:400;color:var(--ios-text-2);opacity:1}
+.sknamechip{border-radius:14px;border:1px solid var(--ios-hair);background-color:var(--ios-fill);background-image:none;background-blend-mode:normal;
+  box-shadow:var(--ios-spec);transform:none;color:var(--ios-text)}
+.sknames .sknamechip:nth-child(3),.sknames .sknamechip:last-child{transform:none}
+.sknamechip small{font-family:var(--ios-font);font-weight:600;letter-spacing:.06em;opacity:.6}
+.sknamechip b{font-family:var(--ios-font);font-weight:700;font-size:19px;letter-spacing:0}
+.skinput{border-radius:12px;border:1px solid var(--ios-hair-2);background:var(--ios-fill);color:var(--ios-text)}
+.skbtn{border-radius:16px;border:1px solid var(--ios-hair);background:var(--ios-fill);color:var(--ios-text);box-shadow:var(--ios-spec);
+  font-family:var(--ios-font);font-weight:700;font-size:16px;letter-spacing:.05em}
+.skbtn.big{font-size:18px;font-weight:800;letter-spacing:.1em}
+.skbtn.primary{background:var(--ios-orange-grad);color:#fff;border-color:transparent;box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 8px 22px rgba(255,90,31,.28)}
+.skbtn.warn{background:linear-gradient(180deg,#ffd257,var(--skate-gold));color:#1a1206;border-color:transparent}
+.skbtn.ghost{background:var(--ios-fill);color:var(--ios-text);box-shadow:var(--ios-spec)}
+.skbtn:active{transform:scale(.98);box-shadow:none}
+.skbtn.sklocal{font-size:15px}
+.sknote{border-radius:12px;border:0}
+.skcaprule{border-radius:999px;padding:5px 12px;background:rgba(255,194,41,.12);color:var(--skate-gold);border:0;
+  font-family:var(--ios-font);font-weight:700;font-size:11px;letter-spacing:.08em;box-shadow:inset 0 0 0 1px rgba(255,194,41,.38);transform:none;outline:none}
+.skpl{border-radius:16px;border:1px solid var(--ios-hair);background-color:var(--ios-card);background-image:var(--ios-card-bg);background-blend-mode:normal;
+  box-shadow:var(--ios-spec),var(--ios-elev-sm);border-top:1px solid var(--ios-hair)}
+.skpl.turn{background-color:#241a15;box-shadow:var(--ios-spec),inset 0 0 0 1px rgba(255,90,31,.55),0 0 18px rgba(255,90,31,.14);border-color:rgba(255,90,31,.55)}
+.sknm{font-family:var(--ios-font);font-weight:700;font-size:17px;letter-spacing:0}
+.skrole{font-family:var(--ios-font);font-weight:600;color:var(--skate-cyan)}
+.skpips b{font-family:var(--ios-display);font-weight:400;font-size:1.2em;color:rgba(235,235,245,.3)}
+.skpips b.on{color:var(--skate-red);text-shadow:0 0 10px rgba(255,69,58,.6)}
+.skturnlbl{font-family:var(--ios-font);font-weight:700;color:var(--skate-orange)}
+.skvs{font-family:var(--ios-font);font-weight:700;font-size:12px;color:var(--ios-text-3)}
+.skdiffbadge{border-radius:999px;background:rgba(56,214,255,.12);color:var(--skate-cyan);border:0;box-shadow:inset 0 0 0 1px rgba(56,214,255,.4);
+  font-family:var(--ios-font);font-weight:700;font-size:11px}
+.skwho{font-family:var(--ios-display);font-weight:400;font-size:44px;letter-spacing:.03em;text-shadow:0 2px 12px rgba(0,0,0,.5)}
+.skwhoset{font-size:36px}
+.sksetlbl{font-family:var(--ios-font);font-weight:700;font-size:14px;letter-spacing:.1em;color:var(--skate-cyan)}
+.sktarget,.skrecap,.skrecrole .skt{border-radius:18px;border:1px solid var(--ios-hair-2);background-color:var(--ios-fill);background-image:var(--ios-card-bg);background-blend-mode:normal;
+  box-shadow:var(--ios-spec),var(--ios-elev);clip-path:none;padding-top:12px;padding-bottom:12px;color:var(--ios-text);transform:none}
+.sktarget b,.skrecrole .skt{font-family:var(--ios-display);font-weight:400;letter-spacing:.03em}
+.sktarget b{font-size:40px}
+.sktarget small{font-family:var(--ios-font);font-weight:600;color:var(--ios-text-2)}
+.sktargets{border-radius:16px;border:1px dashed rgba(255,255,255,.16);background:rgba(0,0,0,.28);box-shadow:none}
+.sktargets small{font-family:var(--ios-font);font-weight:600;color:var(--skate-cyan)}
+.skchip{border-radius:999px;border:1px solid var(--ios-hair);background:var(--ios-fill);box-shadow:var(--ios-spec);font-family:var(--ios-font);font-weight:700;font-size:15px;letter-spacing:.01em;color:var(--ios-text)}
+.skchip.done{background:rgba(48,209,88,.16);color:#7ee89a;box-shadow:inset 0 0 0 1px rgba(48,209,88,.45)}
+.skcount{font-family:var(--ios-display);font-weight:400;color:var(--skate-orange);text-shadow:0 0 40px rgba(255,90,31,.4),0 4px 18px rgba(0,0,0,.6)}
+.skcountrole{font-family:var(--ios-font);font-weight:700;font-size:15px;letter-spacing:.1em;color:var(--skate-cyan)}
+.skcountprompt,.skrecrole{font-family:var(--ios-font);font-weight:700;font-size:17px;letter-spacing:.04em}
+.skgo{font-family:var(--ios-display);font-weight:400;text-shadow:0 0 40px rgba(255,90,31,.45),0 4px 18px rgba(0,0,0,.7)}
+.sktimer{border-radius:16px;border:1px solid var(--ios-hair);background:var(--ios-card);box-shadow:var(--ios-spec)}
+.sktl{font-family:var(--ios-font);font-weight:600;color:var(--ios-text-2)}
+.sktv{font-family:var(--ios-font);font-weight:700;color:var(--skate-cyan);font-variant-numeric:tabular-nums}
+.skbar,.skbar i{border-radius:5px}
+.skbar i{background:linear-gradient(90deg,var(--skate-orange),var(--skate-gold))}
+.sktimesup,.sktoast{border-radius:14px;border:1px solid var(--ios-hair)}
+.sklistlbl{font-family:var(--ios-font);font-weight:700;font-size:12px;letter-spacing:.1em}
+.skempty{border-radius:16px;border-color:rgba(255,255,255,.16);font-family:var(--ios-font);font-weight:600}
+/* landed trick banners: elevated dark rounded cards with a skate accent edge */
+.skbanner{color:var(--ios-text);background-color:var(--ios-card);
+  background-image:var(--ios-card-bg);background-blend-mode:normal;border-radius:18px;
+  border:1px solid var(--ios-hair);border-left:4px solid var(--skate-orange);
+  box-shadow:var(--ios-spec),var(--ios-elev-sm);filter:none;clip-path:none;padding:12px 16px 12px 14px;transform:none}
+.skbanner.alt{background-color:var(--ios-card-2);transform:none}
+.skbanner .skbn{font-family:var(--ios-display);font-weight:400;font-size:31px;letter-spacing:.035em;line-height:.98}
+.skbanner .skbs{font-family:var(--ios-font);font-weight:500;color:var(--ios-text-2);opacity:1}
+.skbanner.match{background-color:#15251b;background-image:linear-gradient(180deg,rgba(48,209,88,.08),rgba(48,209,88,0));box-shadow:var(--ios-spec),var(--ios-elev-sm);filter:none;border-left-color:var(--skate-green)}
+.skbanner.sel{background-color:#261c16;background-image:linear-gradient(180deg,rgba(255,90,31,.1),rgba(255,90,31,0));box-shadow:inset 0 0 0 1px rgba(255,90,31,.6),var(--ios-elev-sm);
+  filter:none;outline:none;border-color:rgba(255,90,31,.6)}
+.skbanner.sel .skbn{text-decoration:none;color:#ffb27a}
+.skbanner .skmatch{border-radius:999px;border:0;background:var(--skate-green);color:#06240f;font-family:var(--ios-font);font-weight:800;font-size:11px;letter-spacing:.06em;box-shadow:none;transform:none}
+.skbanner .sksel{border-radius:999px;border:0;background:var(--skate-orange);color:#fff;font-family:var(--ios-font);font-weight:800;font-size:10.5px;letter-spacing:.06em}
+.skbanner .skcap{display:inline-flex;flex-wrap:wrap;align-items:center;gap:0 4px;margin-top:6px;padding:3px 9px;border-radius:999px;
+  background:rgba(255,194,41,.14);color:var(--skate-gold);border:0;box-shadow:inset 0 0 0 1px rgba(255,194,41,.45);
+  font-family:var(--ios-font);font-weight:700;font-size:11px;letter-spacing:.02em;line-height:1.35;max-width:100%;overflow-wrap:normal;transform:none;font-variant-numeric:tabular-nums}
+.skbanner .skcap .skcapk,.skbanner .skcap .skcapo{white-space:nowrap}
+.skactions{background:linear-gradient(180deg,rgba(17,18,21,0),rgba(17,18,21,.96) 30%)}
+.skhint{font-family:var(--ios-font);font-weight:500;color:var(--ios-text-2);opacity:1}
+.skrtitle{font-family:var(--ios-display);font-weight:400;font-size:42px;letter-spacing:.03em;text-shadow:0 2px 12px rgba(0,0,0,.5)}
+.skresult.ok .skrtitle{color:#5fff9a}.skresult.bad .skrtitle{color:#ff8a75}.skresult.set .skrtitle{color:var(--skate-orange)}
+.skletter{color:var(--skate-red)}
+.skvictory .skrtitle{color:var(--skate-gold)}
+.skhandoff{box-shadow:var(--ios-elev),inset 0 0 0 1px rgba(255,90,31,.5)}
+.skhandoff .skh{color:var(--skate-orange)}
+.sknotice{border-radius:18px;border:1px solid var(--ios-hair-2);background-color:var(--ios-fill);background-image:var(--ios-card-bg);background-blend-mode:normal;
+  box-shadow:var(--ios-spec),var(--ios-elev);clip-path:none;padding-top:14px;padding-bottom:14px;color:var(--ios-text)}
+.sknotice small{font-family:var(--ios-font);font-weight:600;color:var(--ios-text-2)}
+.sknotice b{font-family:var(--ios-display);font-weight:400;font-size:28px;letter-spacing:.03em}
+.sknotice.ok{background-color:#15251b}.sknotice.bad{background-color:#2a1716}.sknotice.win{background-color:#2a2312}
+.skprompt{border-radius:14px;border:1px solid rgba(255,194,41,.4);background:rgba(255,194,41,.1);box-shadow:none}
+.skprompt.bad{border-color:rgba(255,120,100,.5);background:rgba(190,60,40,.25);box-shadow:none}
+.skcopymsg{font-family:var(--ios-font);font-weight:500}
+.skor{font-family:var(--ios-font);font-weight:500}
+.skgtitle b{font-family:var(--ios-display);font-weight:400;font-size:32px;letter-spacing:.06em;color:var(--skate-orange);text-shadow:none}
+.skgtitle small{font-family:var(--ios-font);font-weight:500}
+.skgame{border-radius:18px;border:1px solid var(--ios-hair);background-color:var(--ios-card);background-image:var(--ios-card-bg);background-blend-mode:normal;box-shadow:var(--ios-spec),var(--ios-elev-sm)}
+.skgame.current{background-color:#241a15;box-shadow:var(--ios-spec),inset 0 0 0 1px rgba(255,90,31,.55)}
+.skgnm{font-family:var(--ios-font);font-weight:700;font-size:17px;letter-spacing:0}
+.skgtag{border-radius:999px;font-family:var(--ios-font);font-weight:700;font-size:10.5px;background:rgba(255,255,255,.08)}
+.skgtag.diff{background:var(--ios-fill-2);color:var(--ios-text);border:0}
+.skgtag.mode{color:var(--skate-cyan);box-shadow:inset 0 0 0 1px rgba(56,214,255,.5)}
+.skgtag.cur{background:var(--skate-orange);color:#fff}
+.skgtag.sk8tag{background:var(--skate-cyan);color:#06202b}
+.skgstatus{border-radius:999px;font-family:var(--ios-font);font-weight:700;font-size:12px;letter-spacing:.04em}
+.skgstatus.turn{color:var(--skate-orange)}
+.skgstatus.share{background:var(--skate-green);color:#06240f}
+.skgmeta{font-family:var(--ios-font);font-weight:500;color:var(--ios-text-2)}
+.skgrm{border-radius:12px;border:1px solid var(--ios-hair);background:var(--ios-fill);box-shadow:var(--ios-spec)}
+.skgrm.ask{border-radius:14px}
+.skgrm.ask button{border-radius:10px;border:1px solid var(--ios-hair)}
+@media (max-height:700px){
+  .skbanner .skbn{font-size:27px}
+}
+@media (max-width:360px){
+  .skbanner .skcap{font-size:10px}
+  .start{font-size:20px}
+}
+/* v0.9.7: keep the Trick Guide index compact - 6+ cards on one 844px phone screen */
+.guidegrid .gh{margin:12px 4px 1px}
+.guidegrid .gcard{padding:8px 13px 8px;gap:3px 10px}
+.gcard .gn{line-height:1}
+/* v0.9.7: keep the amber cap pill on one line on a 390px phone (tighter padding, slightly smaller type) */
+.skbanner .skcap{padding:3px 7px;font-size:10.5px;letter-spacing:0;gap:0 3px}
+@media (max-width:360px){.skbanner .skcap{font-size:9.5px;padding:3px 6px}}
